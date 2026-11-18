@@ -102,6 +102,8 @@
     <string name="accent_purple">Purple</string>
     <string name="accent_custom">Custom color</string>
     <string name="accent_custom_pick">Pick a custom color</string>
+    <string name="accent_tone">Shade</string>
+    <string name="accent_tone_value">Tone %1$d</string>
     <string name="color_picker_title">Custom color</string>
     <string name="color_hue">Hue</string>
     <string name="color_saturation">Saturation</string>
@@ -151,9 +153,10 @@
     <string name="widget_settings_open_hint">Background color and opacity, cards per row, number of cards. On Android 12+: long-press the widget → Settings.</string>
     <string name="widget_preview">Preview</string>
     <string name="widget_bg_color">Background color</string>
-    <string name="widget_color_charcoal">Charcoal</string>
-    <string name="widget_color_black">Black</string>
-    <string name="widget_color_white">White</string>
+    <string name="widget_color_cream">Cream</string>
+    <string name="widget_color_apricot">Apricot</string>
+    <string name="widget_color_terracotta">Terracotta</string>
+    <string name="widget_color_night">Night brown</string>
     <string name="widget_opacity">Background opacity</string>
     <string name="widget_opacity_value">%1$d%%</string>
     <string name="widget_max_cards">Number of cards shown</string>

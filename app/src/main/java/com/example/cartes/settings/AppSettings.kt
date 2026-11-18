@@ -23,8 +23,6 @@ enum class AccentColor(@StringRes val label: Int) {
     GREEN(R.string.accent_green),
     ORANGE(R.string.accent_orange),
     RED(R.string.accent_red),
-    PINK(R.string.accent_pink),
-    PURPLE(R.string.accent_purple),
     CUSTOM(R.string.accent_custom),
 }
 
@@ -39,6 +37,8 @@ data class AppSettings(
     val accent: AccentColor = AccentColor.DYNAMIC,
     /** Couleur personnalisée (ARGB), utilisée quand [accent] vaut [AccentColor.CUSTOM]. */
     val customColor: Int = 0xFF0E7490.toInt(),
+    /** Nuance choisie dans le nuancier Fidely (vert, orange, rouge) : index du ton, voir [ACCENT_TONES]. */
+    val accentTone: Int = DEFAULT_ACCENT_TONE,
     /** Nombre de cartes par ligne sur l'accueil ; 0 = automatique selon la largeur de l'écran. */
     val columns: Int = 0,
     val showCardNames: Boolean = true,
@@ -50,7 +50,7 @@ data class AppSettings(
 
     // ----- Widget d'écran d'accueil (communs à tous les widgets posés)
     /** Couleur du fond du widget (RVB, l'opacité est à part). */
-    val widgetColor: Int = 0xFF121212.toInt(),
+    val widgetColor: Int = 0xFF241E18.toInt(),
     /** Opacité du fond du widget, de 0 (transparent) à 1 (opaque). */
     val widgetOpacity: Float = 0.8f,
     /** Cartes par ligne dans le widget : 3 à 5 (au-delà, les cartes deviennent illisibles). */
@@ -62,6 +62,10 @@ data class AppSettings(
     /** Nom de l'enseigne écrit sur chaque carte du widget. */
     val widgetShowNames: Boolean = true,
 )
+
+/** Tons du nuancier proposés comme couleur principale (index 6 à 9 = tons 600 à 900). */
+val ACCENT_TONES = 6..9
+const val DEFAULT_ACCENT_TONE = 7
 
 const val WIDGET_MIN_COLUMNS = 3
 const val WIDGET_MAX_COLUMNS = 5
@@ -80,6 +84,7 @@ class SettingsRepository(context: Context) {
             .putString(KEY_THEME, updated.themeMode.name)
             .putString(KEY_ACCENT, updated.accent.name)
             .putInt(KEY_CUSTOM_COLOR, updated.customColor)
+            .putInt(KEY_ACCENT_TONE, updated.accentTone)
             .putInt(KEY_COLUMNS, updated.columns)
             .putBoolean(KEY_NAMES, updated.showCardNames)
             .putBoolean(KEY_BRIGHTNESS, updated.maxBrightness)
@@ -104,6 +109,8 @@ class SettingsRepository(context: Context) {
                 .let { if (it == "TEAL") AccentColor.GREEN.name else it }
                 .let { enumOrDefault(it, defaults.accent) },
             customColor = prefs.getInt(KEY_CUSTOM_COLOR, defaults.customColor),
+            accentTone = prefs.getInt(KEY_ACCENT_TONE, defaults.accentTone)
+                .let { if (it in ACCENT_TONES) it else DEFAULT_ACCENT_TONE },
             columns = prefs.getInt(KEY_COLUMNS, defaults.columns),
             showCardNames = prefs.getBoolean(KEY_NAMES, defaults.showCardNames),
             maxBrightness = prefs.getBoolean(KEY_BRIGHTNESS, defaults.maxBrightness),
@@ -126,6 +133,7 @@ class SettingsRepository(context: Context) {
         const val KEY_THEME = "theme_mode"
         const val KEY_ACCENT = "accent"
         const val KEY_CUSTOM_COLOR = "custom_color"
+        const val KEY_ACCENT_TONE = "accent_tone"
         const val KEY_LOGO_BG = "logo_background"
         const val KEY_COLUMNS = "columns"
         const val KEY_NAMES = "show_names"

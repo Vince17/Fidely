@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -42,14 +44,13 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,12 +64,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
@@ -79,22 +83,22 @@ import com.example.cartes.CardsApp
 import com.example.cartes.R
 import com.example.cartes.data.CardRepository
 import com.example.cartes.data.CardsCsv
+import com.example.cartes.settings.ACCENT_TONES
 import com.example.cartes.settings.AccentColor
 import com.example.cartes.settings.AppSettings
 import com.example.cartes.settings.ThemeMode
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.Charset
-import java.nio.charset.CodingErrorAction
-import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.nio.ByteBuffer
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
+import java.time.LocalDate
 
 /** Résultat d'un export / import, affiché en bas de l'écran. */
 sealed interface DataMessage {
@@ -281,6 +285,7 @@ fun SettingsScreen(
                     ColorSwatch(
                         accent = accent,
                         customColor = settings.customColor,
+                        tone = settings.accentTone,
                         selected = currentAccent == accent,
                         onClick = {
                             if (accent == AccentColor.CUSTOM) {
@@ -291,6 +296,29 @@ fun SettingsScreen(
                         },
                     )
                 }
+            }
+
+            // ---------- Nuance (nuancier Fidely : bleu, vert, orange, rouge)
+            currentAccent.scale?.let { scale ->
+                SettingLabel(
+                    stringResource(R.string.accent_tone),
+                    supporting = stringResource(R.string.accent_tone_value, TonalScale.STEPS[settings.accentTone]),
+                )
+                // Le nuancier complet, du plus clair au plus foncé ; les tons sélectionnables sont en dessous.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .height(12.dp)
+                        .clip(RoundedCornerShape(6.dp)),
+                ) {
+                    scale.tones.forEach { Box(Modifier.weight(1f).fillMaxHeight().background(it)) }
+                }
+                ToneSlider(
+                    scale = scale,
+                    tone = settings.accentTone,
+                    onToneChange = { index -> update { it.copy(accentTone = index) } },
+                )
             }
 
             // ---------- Langue
@@ -366,7 +394,7 @@ fun SettingsScreen(
                 title = stringResource(R.string.export_csv),
                 supporting = stringResource(R.string.export_csv_hint),
                 enabled = !busy,
-                onClick = { exportLauncher.launch("cartes-fidelite-${LocalDate.now()}.csv") },
+                onClick = { exportLauncher.launch("fidely-${LocalDate.now()}.csv") },
             )
             ClickableRow(
                 title = stringResource(R.string.import_csv),
@@ -494,15 +522,16 @@ private fun SwitchRow(
 private fun ColorSwatch(
     accent: AccentColor,
     customColor: Int,
+    tone: Int,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
     val fill = if (accent == AccentColor.DYNAMIC) {
         Brush.sweepGradient(
-            listOf(Color(0xFF1E3A8A), Color(0xFF15803D), Color(0xFFC2410C), Color(0xFFBE185D), Color(0xFF1E3A8A))
+            listOf(FidelyTones.Blue.t700, FidelyTones.Green.t700, FidelyTones.Orange.t700, FidelyTones.Red.t700, FidelyTones.Blue.t700)
         )
     } else {
-        val c = accent.swatch(customColor)
+        val c = accent.swatch(customColor, tone)
         Brush.linearGradient(listOf(c, c))
     }
     val label = stringResource(if (accent == AccentColor.CUSTOM) R.string.accent_custom_pick else accent.label)
@@ -526,6 +555,55 @@ private fun ColorSwatch(
         when {
             selected -> Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White)
             accent == AccentColor.CUSTOM -> Icon(Icons.Filled.Edit, contentDescription = null, tint = Color.White)
+        }
+    }
+}
+
+/**
+ * Curseur de nuance : la piste montre les tons proposés ([ACCENT_TONES]) en dégradé,
+ * chaque cran correspond à un ton, dont le numéro est écrit en dessous.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ToneSlider(scale: TonalScale, tone: Int, onToneChange: (Int) -> Unit) {
+    val first = ACCENT_TONES.first
+    val count = ACCENT_TONES.count()
+    val choices = ACCENT_TONES.map { scale.tones[it] }
+    val toneLabel = stringResource(R.string.accent_tone_value, TonalScale.STEPS[tone])
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+        Slider(
+            value = (tone - first).toFloat(),
+            onValueChange = { v -> onToneChange(first + kotlin.math.round(v).toInt()) },
+            valueRange = 0f..(count - 1).toFloat(),
+            steps = count - 2,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.onSurface,
+                activeTickColor = Color.White.copy(alpha = 0.7f),
+                inactiveTickColor = Color.White.copy(alpha = 0.7f),
+            ),
+            track = {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Brush.horizontalGradient(choices)),
+                )
+            },
+            modifier = Modifier.semantics {
+                stateDescription = toneLabel
+            },
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            ACCENT_TONES.forEach { index ->
+                val selected = index == tone
+                Text(
+                    TonalScale.STEPS[index].toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

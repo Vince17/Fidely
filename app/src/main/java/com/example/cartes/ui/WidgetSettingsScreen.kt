@@ -1,11 +1,5 @@
 package com.example.cartes.ui
 
-import com.example.cartes.settings.WIDGET_MIN_COLUMNS
-import com.example.cartes.settings.WIDGET_MAX_COLUMNS
-import com.example.cartes.settings.CardSort
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.Switch
-import androidx.compose.foundation.selection.toggleable
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,10 +12,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,16 +27,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,27 +47,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.cartes.R
 import com.example.cartes.logo.LogoColors
+import com.example.cartes.settings.CardSort
+import com.example.cartes.settings.WIDGET_MAX_COLUMNS
+import com.example.cartes.settings.WIDGET_MIN_COLUMNS
 import kotlin.math.roundToInt
 
 /** Couleurs de fond proposées pour le widget ; la dernière pastille ouvre le sélecteur libre. */
 private val WIDGET_COLORS: List<Pair<Int, Int>> = listOf(
-    0xFF121212.toInt() to R.string.widget_color_charcoal,
-    0xFF000000.toInt() to R.string.widget_color_black,
-    0xFFFFFFFF.toInt() to R.string.widget_color_white,
-    0xFF1E3A8A.toInt() to R.string.accent_blue,
-    0xFF15803D.toInt() to R.string.accent_green,
-    0xFFB91C1C.toInt() to R.string.accent_red,
-    0xFF6D28D9.toInt() to R.string.accent_purple,
+    0xFFFFF3E0.toInt() to R.string.widget_color_cream, // crème Fidely (fond de l'application)
+    0xFFFFCB94.toInt() to R.string.widget_color_apricot, // orange 300 du nuancier
+    0xFFC25516.toInt() to R.string.widget_color_terracotta, // orange 700 du nuancier
+    0xFF241E18.toInt() to R.string.widget_color_night, // fond du thème sombre
 )
 
 private val WIDGET_COLUMNS = (WIDGET_MIN_COLUMNS..WIDGET_MAX_COLUMNS).toList()
@@ -252,16 +248,16 @@ fun WidgetSettingsScreen(
 
 /** Enseignes fictives de l'aperçu : nom et couleur. */
 private val PREVIEW_CARDS = listOf(
-    "Boulangerie" to 0xFFC2410C.toInt(),
-    "Sport" to 0xFF1E3A8A.toInt(),
-    "Librairie" to 0xFFB91C1C.toInt(),
-    "Jardin" to 0xFF15803D.toInt(),
+    "Boulangerie" to 0xFFC25516.toInt(),
+    "Sport" to 0xFF36438F.toInt(),
+    "Librairie" to 0xFFB82D1B.toInt(),
+    "Jardin" to 0xFF155E4D.toInt(),
     "Beauté" to 0xFFBE185D.toInt(),
     "Bricolage" to 0xFF6D28D9.toInt(),
     "Primeur" to 0xFF4D7C0F.toInt(),
     "Ciné" to 0xFF0E7490.toInt(),
-    "Opticien" to 0xFF1E3A8A.toInt(),
-    "Pharmacie" to 0xFF15803D.toInt(),
+    "Opticien" to 0xFF36438F.toInt(),
+    "Pharmacie" to 0xFF155E4D.toInt(),
 )
 
 /** Aperçu du widget posé sur un fond d'écran, avec le même dessin de carte que le vrai widget. */

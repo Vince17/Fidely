@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,6 +47,7 @@ import com.example.cartes.CardsApp
 import com.example.cartes.MainActivity
 import com.example.cartes.R
 import com.example.cartes.data.AppDatabase
+import com.example.cartes.data.LoyaltyCard
 import com.example.cartes.data.comparatorFor
 import com.example.cartes.logo.CardColors
 import com.example.cartes.logo.LogoColors
@@ -81,42 +86,63 @@ class LoyaltyWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val settings: AppSettings = (context.applicationContext as CardsApp).settings.settings.value
-
-        val tiles = withContext(Dispatchers.IO) {
-            AppDatabase.get(context).cardDao().getAll()
-                .sortedWith(comparatorFor(settings.widgetSort))
-                .let { if (settings.widgetMaxCards > 0) it.take(settings.widgetMaxCards) else it }
-                .map { card ->
-                    val file = card.logoFile
-                    val logo = file?.let { LogoStore.loadThumbnail(context, it, THUMBNAIL_PX) }
-                    WidgetTile(
-                        id = card.id,
-                        name = card.name,
-                        logo = logo,
-                        brandColor = when {
-                            !settings.logoBackground -> null
-                            file != null && logo != null -> LogoColors.dominant(file, logo) ?: CardColors.fallback(card.name)
-                            else -> CardColors.fallback(card.name)
-                        },
-                    )
-                }
-        }
-        val style = WidgetStyle(
-            background = Color(settings.widgetColor).copy(alpha = settings.widgetOpacity.coerceIn(0f, 1f)),
-            columns = settings.widgetColumns.coerceIn(WIDGET_MIN_COLUMNS, WIDGET_MAX_COLUMNS),
-            showNames = settings.widgetShowNames,
-            // Texte lisible sur le fond choisi (fond transparent : on suppose un fond d'écran sombre).
-            textColor = if (settings.widgetOpacity > 0.4f && LogoColors.isLight(settings.widgetColor)) {
-                Color.Black
-            } else {
-                Color.White
-            },
-        )
+        val repository = (context.applicationContext as CardsApp).settings
+        val dao = AppDatabase.get(context).cardDao()
         val emptyText = context.getString(R.string.widget_empty)
-        provideContent { WidgetContent(tiles, style, emptyText) }
+        // Premier affichage prêt avant la composition, pour éviter un widget vide.
+        val firstSettings = repository.settings.value
+        val firstCards = withContext(Dispatchers.IO) { dao.getAll() }
+        val firstTiles = loadTiles(context, firstCards, firstSettings)
+
+        provideContent {
+            // Réglages et cartes sont observés : tant que la session du widget est active, Glance
+            // ne rappelle pas provideGlance ; lire les valeurs ici garde l'affichage à jour.
+            val settings by repository.settings.collectAsState()
+            val cardsFlow = remember { dao.observeAll() }
+            val cards by cardsFlow.collectAsState(initial = firstCards)
+            val tiles by produceState(
+                initialValue = firstTiles,
+                cards, settings.widgetSort, settings.widgetMaxCards, settings.logoBackground,
+            ) {
+                value = loadTiles(context, cards, settings)
+            }
+            WidgetContent(tiles, styleOf(settings), emptyText)
+        }
     }
 }
+
+private suspend fun loadTiles(context: Context, cards: List<LoyaltyCard>, settings: AppSettings): List<WidgetTile> =
+    withContext(Dispatchers.IO) {
+        cards
+            .sortedWith(comparatorFor(settings.widgetSort))
+            .let { if (settings.widgetMaxCards > 0) it.take(settings.widgetMaxCards) else it }
+            .map { card ->
+                val file = card.logoFile
+                val logo = file?.let { LogoStore.loadThumbnail(context, it, THUMBNAIL_PX) }
+                WidgetTile(
+                    id = card.id,
+                    name = card.name,
+                    logo = logo,
+                    brandColor = when {
+                        !settings.logoBackground -> null
+                        file != null && logo != null -> LogoColors.dominant(file, logo) ?: CardColors.fallback(card.name)
+                        else -> CardColors.fallback(card.name)
+                    },
+                )
+            }
+    }
+
+private fun styleOf(settings: AppSettings) = WidgetStyle(
+    background = Color(settings.widgetColor).copy(alpha = settings.widgetOpacity.coerceIn(0f, 1f)),
+    columns = settings.widgetColumns.coerceIn(WIDGET_MIN_COLUMNS, WIDGET_MAX_COLUMNS),
+    showNames = settings.widgetShowNames,
+    // Texte lisible sur le fond choisi (fond transparent : on suppose un fond d'écran sombre).
+    textColor = if (settings.widgetOpacity > 0.4f && LogoColors.isLight(settings.widgetColor)) {
+        Color.Black
+    } else {
+        Color.White
+    },
+)
 
 @Composable
 private fun WidgetContent(tiles: List<WidgetTile>, style: WidgetStyle, emptyText: String) {

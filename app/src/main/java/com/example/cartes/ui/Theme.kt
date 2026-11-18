@@ -2,11 +2,10 @@ package com.example.cartes.ui
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -14,10 +13,13 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.graphics.ColorUtils
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.ColorUtils
+import com.example.cartes.settings.ACCENT_TONES
 import com.example.cartes.settings.AccentColor
 import com.example.cartes.settings.AppSettings
+import com.example.cartes.settings.DEFAULT_ACCENT_TONE
 import com.example.cartes.settings.ThemeMode
 
 /** Formes plus arrondies, dans l'esprit de Material 3 Expressive (m3.material.io). */
@@ -41,39 +43,104 @@ private class Palette(
     val darkOnPrimary: Color,
     val darkContainer: Color,
     val darkOnContainer: Color,
+    val onPrimary: Color = Color.White,
 )
 
-private fun AccentColor.palette(customColor: Int): Palette = when (this) {
+private fun AccentColor.palette(customColor: Int, tone: Int): Palette = when (this) {
     AccentColor.CUSTOM -> seedPalette(customColor)
-    AccentColor.DYNAMIC, AccentColor.BLUE -> Palette(
-        Color(0xFF1E3A8A), Color(0xFFDBEAFE), Color(0xFF1E3A8A),
-        Color(0xFF93C5FD), Color(0xFF1E3A8A), Color(0xFF1E40AF), Color(0xFFDBEAFE),
+    // « Couleurs du téléphone » indisponible (avant Android 12) : bleu Fidely.
+    AccentColor.DYNAMIC, AccentColor.BLUE -> FidelyTones.Blue.palette(tone)
+    AccentColor.GREEN -> FidelyTones.Green.palette(tone)
+    // Le conteneur orange prend le ton 300 : le ton 200 se confond avec le fond crème.
+    AccentColor.ORANGE -> FidelyTones.Orange.palette(tone, container = FidelyTones.Orange.t300)
+    AccentColor.RED -> FidelyTones.Red.palette(tone)
+}
+
+/** Nuancier Fidely de l'accent, s'il en a un (vert, orange, rouge). */
+val AccentColor.scale: TonalScale?
+    get() = when (this) {
+        AccentColor.BLUE -> FidelyTones.Blue
+        AccentColor.GREEN -> FidelyTones.Green
+        AccentColor.ORANGE -> FidelyTones.Orange
+        AccentColor.RED -> FidelyTones.Red
+        else -> null
+    }
+
+/**
+ * Nuancier complet d'une couleur, du plus clair (50) au plus sombre (950).
+ * Contrastes vérifiés : t700 avec texte blanc ≥ 4,5:1 ; t300 sur le fond sombre ≥ 9:1.
+ */
+class TonalScale(
+    val t50: Color, val t100: Color, val t200: Color, val t300: Color, val t400: Color,
+    val t500: Color, val t600: Color, val t700: Color, val t800: Color, val t900: Color,
+    val t950: Color,
+) {
+    val tones: List<Color> get() = listOf(t50, t100, t200, t300, t400, t500, t600, t700, t800, t900, t950)
+
+    companion object {
+        /** Nom de chaque ton, dans l'ordre de [tones]. */
+        val STEPS = listOf(50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950)
+    }
+}
+
+/**
+ * Palette à partir du ton choisi (index dans [TonalScale.tones], 700 par défaut) :
+ * en clair, ce ton ; en sombre, son symétrique dans le nuancier (700 → 300, 900 → 100).
+ * Le texte posé sur la couleur principale est blanc ou très foncé, selon le plus lisible.
+ */
+private fun TonalScale.palette(tone: Int, container: Color = t200): Palette {
+    val i = tone.coerceIn(ACCENT_TONES)
+    val primary = tones[i]
+    val darkPrimary = tones[10 - i]
+    return Palette(
+        primary = primary,
+        onPrimary = readableOn(primary, t950),
+        container = container,
+        onContainer = t900,
+        darkPrimary = darkPrimary,
+        darkOnPrimary = readableOn(darkPrimary, t950),
+        darkContainer = t800,
+        darkOnContainer = t100,
     )
-    AccentColor.GREEN -> Palette(
-        Color(0xFF15803D), Color(0xFFDCFCE7), Color(0xFF14532D),
-        Color(0xFF86EFAC), Color(0xFF14532D), Color(0xFF166534), Color(0xFFDCFCE7),
+}
+
+private fun readableOn(background: Color, darkInk: Color): Color =
+    if (ColorUtils.calculateContrast(android.graphics.Color.WHITE, background.toArgb()) >= 4.5) Color.White else darkInk
+
+/** Nuanciers d'accent accordés à l'identité Fidely (fond crème #FFF3E0). */
+object FidelyTones {
+    /** Bleu indigo qui descend jusqu'au bleu nuit du logo (t950 = #1B1646). */
+    val Blue = TonalScale(
+        Color(0xFFF3F5FC), Color(0xFFE4E9F8), Color(0xFFC9D3F1), Color(0xFFA3B4E6),
+        Color(0xFF7A8FD6), Color(0xFF5A6EC4), Color(0xFF4555AC), Color(0xFF36438F),
+        Color(0xFF2C3672), Color(0xFF242B5A), Color(0xFF1B1646),
     )
-    AccentColor.ORANGE -> Palette(
-        Color(0xFFC2410C), Color(0xFFFFEDD5), Color(0xFF7C2D12),
-        Color(0xFFFDBA74), Color(0xFF7C2D12), Color(0xFF9A3412), Color(0xFFFFEDD5),
+
+    /** Orange chaud construit autour du crème Fidely (t100 = #FFF3E0), vers le terracotta. */
+    val Orange = TonalScale(
+        Color(0xFFFFFAF2), Color(0xFFFFF3E0), Color(0xFFFFE3C2), Color(0xFFFFCB94),
+        Color(0xFFFFAB5E), Color(0xFFF98B3A), Color(0xFFE86F22), Color(0xFFC25516),
+        Color(0xFF9A4114), Color(0xFF733114), Color(0xFF401A0B),
     )
-    AccentColor.RED -> Palette(
-        Color(0xFFB91C1C), Color(0xFFFEE2E2), Color(0xFF7F1D1D),
-        Color(0xFFFCA5A5), Color(0xFF7F1D1D), Color(0xFF991B1B), Color(0xFFFEE2E2),
+
+    /** Vert émeraude / sapin, dans la lignée du teal du logo (#0E5A52). */
+    val Green = TonalScale(
+        Color(0xFFEEF8F4), Color(0xFFD6EFE6), Color(0xFFAEDFCD), Color(0xFF7FC8AF),
+        Color(0xFF4FAC8F), Color(0xFF2E9075), Color(0xFF1F755F), Color(0xFF155E4D),
+        Color(0xFF124A3E), Color(0xFF103D34), Color(0xFF06221D),
     )
-    AccentColor.PINK -> Palette(
-        Color(0xFFBE185D), Color(0xFFFCE7F3), Color(0xFF831843),
-        Color(0xFFF9A8D4), Color(0xFF831843), Color(0xFF9D174D), Color(0xFFFCE7F3),
-    )
-    AccentColor.PURPLE -> Palette(
-        Color(0xFF6D28D9), Color(0xFFEDE9FE), Color(0xFF4C1D95),
-        Color(0xFFC4B5FD), Color(0xFF4C1D95), Color(0xFF5B21B6), Color(0xFFEDE9FE),
+
+    /** Rouge corail chaud, dérivé du corail du logo (#FF6B4A). */
+    val Red = TonalScale(
+        Color(0xFFFFF4F0), Color(0xFFFFE6DE), Color(0xFFFFCCBD), Color(0xFFFFA791),
+        Color(0xFFFF7B5E), Color(0xFFF5553A), Color(0xFFDE3B24), Color(0xFFB82D1B),
+        Color(0xFF942719), Color(0xFF7A2419), Color(0xFF420E08),
     )
 }
 
 /** Couleur représentative d'un accent (pastilles de l'écran Paramètres). */
-fun AccentColor.swatch(customColor: Int): Color =
-    if (this == AccentColor.CUSTOM) Color(customColor) else palette(customColor).primary
+fun AccentColor.swatch(customColor: Int, tone: Int = DEFAULT_ACCENT_TONE): Color =
+    if (this == AccentColor.CUSTOM) Color(customColor) else palette(customColor, tone).primary
 
 private val DarkSurface = Color(0xFF141218).toArgb()
 
@@ -127,6 +194,8 @@ private fun Palette.scheme(dark: Boolean): ColorScheme =
     } else {
         lightColorScheme(
             primary = primary,
+            onPrimary = onPrimary,
+            onSecondary = onPrimary,
             primaryContainer = container,
             onPrimaryContainer = onContainer,
             secondary = primary,
@@ -149,7 +218,7 @@ fun LoyaltyTheme(settings: AppSettings = AppSettings(), content: @Composable () 
         val context = LocalContext.current
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
-        settings.accent.palette(settings.customColor).scheme(dark)
+        settings.accent.palette(settings.customColor, settings.accentTone).scheme(dark)
     }.withFidelySurfaces(dark)
     MaterialTheme(colorScheme = colors, shapes = ExpressiveShapes, content = content)
 }

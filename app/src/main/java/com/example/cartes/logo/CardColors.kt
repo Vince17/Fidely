@@ -8,10 +8,10 @@ package com.example.cartes.logo
 object CardColors {
 
     private val FALLBACK = intArrayOf(
-        0xFF1E3A8A.toInt(), // bleu
-        0xFF15803D.toInt(), // vert
-        0xFFC2410C.toInt(), // orange
-        0xFFB91C1C.toInt(), // rouge
+        0xFF36438F.toInt(), // bleu
+        0xFF155E4D.toInt(), // vert
+        0xFFC25516.toInt(), // orange
+        0xFFB82D1B.toInt(), // rouge
         0xFFBE185D.toInt(), // rose
         0xFF6D28D9.toInt(), // violet
         0xFF0E7490.toInt(), // bleu canard

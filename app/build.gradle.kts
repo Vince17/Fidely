@@ -27,8 +27,8 @@ android {
         applicationId = "com.example.cartes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 125
+        versionName = "1.25"
         buildConfigField("String", "BRANDFETCH_CLIENT_ID", "\"$brandfetchClientId\"")
     }
 

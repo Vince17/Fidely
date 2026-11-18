@@ -2,7 +2,7 @@
 <resources>
     <!-- Identité Fidely -->
     <color name="fidely_cream">#FFF3E0</color>
-    <color name="fidely_dark">#17130E</color>
+    <color name="fidely_dark">#2E1C00</color>
     <color name="fidely_coral">#FF6B4A</color>
     <color name="fidely_amber">#FFB627</color>
     <color name="fidely_teal">#0E5A52</color>
