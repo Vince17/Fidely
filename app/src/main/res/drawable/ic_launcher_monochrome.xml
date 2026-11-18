@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Version monochrome (icônes à thème d'Android 13+) : le système la teinte d'une seule couleur.
+    Les cartes de derrière sont semi-transparentes et l'étoile est découpée dans la carte de devant.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.58"
+        android:scaleY="0.58"
+        android:translateX="19.2"
+        android:translateY="20.36">
+        <group
+            android:pivotX="60"
+            android:pivotY="68"
+            android:rotation="-10">
+            <path
+                android:fillAlpha="0.45"
+                android:fillColor="#FFFFFF"
+                android:pathData="M38,16h44a10,10 0,0 1,10 10v32a10,10 0,0 1,-10 10h-44a10,10 0,0 1,-10 -10v-32a10,10 0,0 1,10 -10z" />
+        </group>
+        <group
+            android:pivotX="60"
+            android:pivotY="68"
+            android:rotation="9">
+            <path
+                android:fillAlpha="0.7"
+                android:fillColor="#FFFFFF"
+                android:pathData="M40,20h44a10,10 0,0 1,10 10v32a10,10 0,0 1,-10 10h-44a10,10 0,0 1,-10 -10v-32a10,10 0,0 1,10 -10z" />
+        </group>
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M30,48h60a16,16 0,0 1,16 16v26a16,16 0,0 1,-16 16h-60a16,16 0,0 1,-16 -16v-26a16,16 0,0 1,16 -16z M60,64C61.6,72 65.5,76 74,78C65.5,80 61.6,84 60,92C58.4,84 54.5,80 46,78C54.5,76 58.4,72 60,64Z" />
+    </group>
+</vector>

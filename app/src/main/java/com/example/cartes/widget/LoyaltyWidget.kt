@@ -1,0 +1,232 @@
+package com.example.cartes.widget
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.GridCells
+import androidx.glance.appwidget.lazy.LazyVerticalGrid
+import androidx.glance.appwidget.lazy.items
+import androidx.glance.appwidget.provideContent
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.ContentScale
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import com.example.cartes.CardsApp
+import com.example.cartes.MainActivity
+import com.example.cartes.R
+import com.example.cartes.data.AppDatabase
+import com.example.cartes.data.comparatorFor
+import com.example.cartes.logo.CardColors
+import com.example.cartes.logo.LogoColors
+import com.example.cartes.logo.LogoStore
+import com.example.cartes.settings.AppSettings
+import com.example.cartes.settings.WIDGET_MAX_COLUMNS
+import com.example.cartes.settings.WIDGET_MIN_COLUMNS
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Taille max (px) des miniatures : le widget transite par RemoteViews, dont la mémoire est limitée. */
+private const val THUMBNAIL_PX = 160
+
+/** Format carte bancaire, identique aux tuiles de l'application. */
+private const val CARD_RATIO = 1.586f
+
+private val WIDGET_PADDING = 6.dp
+private val TILE_GAP = 3.dp
+
+private val CardIdKey = ActionParameters.Key<Long>(MainActivity.EXTRA_CARD_ID)
+
+/** [brandColor] : couleur de la carte (ARGB) ; null = option « couleur du logo » désactivée (carte grise). */
+private data class WidgetTile(val id: Long, val name: String, val logo: Bitmap?, val brandColor: Int?)
+
+/** Apparence du widget, tirée des paramètres (modifiables via l'écran de configuration du widget). */
+private data class WidgetStyle(
+    val background: Color,
+    val columns: Int,
+    val showNames: Boolean,
+    val textColor: Color,
+)
+
+class LoyaltyWidget : GlanceAppWidget() {
+
+    // Taille exacte : les cartes sont dimensionnées d'après la largeur réelle du widget.
+    override val sizeMode: SizeMode = SizeMode.Exact
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val settings: AppSettings = (context.applicationContext as CardsApp).settings.settings.value
+
+        val tiles = withContext(Dispatchers.IO) {
+            AppDatabase.get(context).cardDao().getAll()
+                .sortedWith(comparatorFor(settings.widgetSort))
+                .let { if (settings.widgetMaxCards > 0) it.take(settings.widgetMaxCards) else it }
+                .map { card ->
+                    val file = card.logoFile
+                    val logo = file?.let { LogoStore.loadThumbnail(context, it, THUMBNAIL_PX) }
+                    WidgetTile(
+                        id = card.id,
+                        name = card.name,
+                        logo = logo,
+                        brandColor = when {
+                            !settings.logoBackground -> null
+                            file != null && logo != null -> LogoColors.dominant(file, logo) ?: CardColors.fallback(card.name)
+                            else -> CardColors.fallback(card.name)
+                        },
+                    )
+                }
+        }
+        val style = WidgetStyle(
+            background = Color(settings.widgetColor).copy(alpha = settings.widgetOpacity.coerceIn(0f, 1f)),
+            columns = settings.widgetColumns.coerceIn(WIDGET_MIN_COLUMNS, WIDGET_MAX_COLUMNS),
+            showNames = settings.widgetShowNames,
+            // Texte lisible sur le fond choisi (fond transparent : on suppose un fond d'écran sombre).
+            textColor = if (settings.widgetOpacity > 0.4f && LogoColors.isLight(settings.widgetColor)) {
+                Color.Black
+            } else {
+                Color.White
+            },
+        )
+        val emptyText = context.getString(R.string.widget_empty)
+        provideContent { WidgetContent(tiles, style, emptyText) }
+    }
+}
+
+@Composable
+private fun WidgetContent(tiles: List<WidgetTile>, style: WidgetStyle, emptyText: String) {
+    val context = LocalContext.current
+    val size = LocalSize.current
+    // Largeur d'une carte = largeur utile / colonnes ; hauteur au format carte bancaire.
+    val tileWidth: Dp = (size.width - WIDGET_PADDING * 2) / style.columns
+    val tileHeight: Dp = (tileWidth - TILE_GAP * 2) / CARD_RATIO + TILE_GAP * 2
+
+    Box(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .background(ColorProvider(style.background))
+            .cornerRadius(24.dp)
+            .padding(WIDGET_PADDING),
+    ) {
+        if (tiles.isEmpty()) {
+            Box(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .clickable(actionStartActivity(Intent(context, MainActivity::class.java))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = emptyText,
+                    style = TextStyle(color = ColorProvider(style.textColor), fontSize = 13.sp, textAlign = TextAlign.Center),
+                    modifier = GlanceModifier.padding(12.dp),
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                gridCells = GridCells.Fixed(style.columns),
+                modifier = GlanceModifier.fillMaxSize(),
+            ) {
+                items(tiles, itemId = { it.id }) { tile ->
+                    TileContent(tile, style, tileHeight, tileWidth, context)
+                }
+            }
+        }
+    }
+}
+
+/** Même dessin que [com.example.cartes.ui.WalletCard] : carte colorée, logo sur pastille blanche, nom en bas. */
+@Composable
+private fun TileContent(tile: WidgetTile, style: WidgetStyle, height: Dp, width: Dp, context: Context) {
+    // L'identifiant de la carte est transmis à l'activité en extra de l'Intent.
+    val openCard = Intent(context, MainActivity::class.java)
+        .putExtra(MainActivity.EXTRA_CARD_ID, tile.id)
+    val cardColor = tile.brandColor?.let { Color(it) } ?: Color(0xFFE6E6EA)
+    val onCard = tile.brandColor?.let { Color(CardColors.onColor(it)) } ?: Color(0xFF1C1B1F)
+    // Plus la carte est petite, plus le texte et les marges le sont.
+    val small = width < 80.dp
+    val inner = if (small) 3.dp else 5.dp
+
+    Box(modifier = GlanceModifier.fillMaxWidth().height(height).padding(TILE_GAP)) {
+        Column(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .background(ColorProvider(cardColor))
+                .cornerRadius(if (small) 8.dp else 12.dp)
+                .padding(inner)
+                .clickable(actionStartActivity(openCard, actionParametersOf(CardIdKey to tile.id))),
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .defaultWeight()
+                    .fillMaxWidth()
+                    .background(ColorProvider(Color.White))
+                    .cornerRadius(if (small) 5.dp else 8.dp)
+                    .padding(if (small) 2.dp else 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (tile.logo != null) {
+                    Image(
+                        provider = ImageProvider(tile.logo),
+                        contentDescription = tile.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = GlanceModifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        text = initials(tile.name),
+                        style = TextStyle(
+                            color = ColorProvider(Color(CardColors.fallback(tile.name))),
+                            fontSize = if (small) 13.sp else 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                        ),
+                    )
+                }
+            }
+            if (style.showNames) {
+                Text(
+                    text = tile.name,
+                    maxLines = 1,
+                    style = TextStyle(
+                        color = ColorProvider(onCard),
+                        fontSize = if (small) 9.sp else 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    modifier = GlanceModifier.padding(start = 2.dp, top = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+private fun initials(name: String): String =
+    name.split(' ', '-', '\'')
+        .filter { it.isNotBlank() }
+        .take(2)
+        .joinToString("") { it.first().uppercase() }
+        .ifEmpty { "?" }

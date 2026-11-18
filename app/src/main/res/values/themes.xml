@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thème AppCompat requis pour le changement de langue ; l'interface est entièrement en Compose. -->
+    <style name="Theme.Cartes" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <!-- Fond crème Fidely dès le lancement (évite un flash blanc avant l'affichage de Compose). -->
+        <item name="android:windowBackground">@color/fidely_cream</item>
+    </style>
+</resources>

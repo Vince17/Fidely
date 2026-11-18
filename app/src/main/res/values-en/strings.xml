@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Fidely</string>
+    <string name="widget_name">My cards</string>
+    <string name="widget_description">A scrollable grid of your loyalty cards.</string>
+    <string name="widget_empty">No cards yet. Tap to open the app and add one.</string>
+
+    <!-- Common -->
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="ok">OK</string>
+
+    <!-- Home -->
+    <string name="home_title">My cards</string>
+    <string name="settings">Settings</string>
+    <string name="add_card">Add a card</string>
+    <string name="home_empty">No cards yet.\nTap “Add a card” to scan your first one.</string>
+    <string name="home_no_match">No card matches “%1$s”.</string>
+    <string name="search_placeholder">Search cards</string>
+    <string name="search_clear">Clear search</string>
+    <string name="sort_by">Sort: %1$s</string>
+    <plurals name="card_count">
+        <item quantity="one">%d card</item>
+        <item quantity="other">%d cards</item>
+    </plurals>
+    <string name="sort_frequent">Most used</string>
+    <string name="sort_alphabetical">A to Z</string>
+    <string name="sort_recent">Recent</string>
+
+    <!-- Scan / entry -->
+    <string name="scan_title">Scan a card</string>
+    <string name="scan_hint">Place the QR code or barcode inside the frame</string>
+    <string name="camera_needed">Camera access is needed to scan a card.</string>
+    <string name="camera_allow">Allow camera</string>
+    <string name="manual_entry_button">Enter the number manually</string>
+    <string name="manual_title">Enter the number</string>
+    <string name="manual_hint">Type the number printed under your card\'s barcode.</string>
+    <string name="manual_number_label">Card number</string>
+    <string name="manual_invalid">This number isn\'t valid for the %1$s format.</string>
+    <string name="format_label">Format</string>
+    <string name="format_auto">Automatic</string>
+    <string name="format_auto_with">Automatic (%1$s)</string>
+    <string name="format_qr">QR code</string>
+    <string name="format_help">If unsure, keep “Automatic”. If the checkout can\'t read the code, try another format.</string>
+    <string name="preview_desc">Code preview</string>
+    <string name="validate">Confirm</string>
+    <string name="scan_instead">Scan with the camera</string>
+
+    <!-- Form -->
+    <string name="new_card_title">New card</string>
+    <string name="edit_card_title">Edit card</string>
+    <string name="store_name_label">Store name</string>
+    <string name="logo_label">Logo</string>
+    <string name="logo_not_found">No logo found automatically. You can pick one from your gallery, or type the store\'s website (e.g. mystore.com).</string>
+    <string name="logo_search_disabled">Logo search is off: no Brandfetch client ID is configured (brandfetch.clientId in local.properties). You can pick an image from your gallery.</string>
+    <string name="logo_none">None</string>
+    <string name="logo_gallery">Gallery</string>
+    <string name="logo_chosen_image">Selected image</string>
+    <string name="logo_current">Current</string>
+    <string name="logo_current_desc">Current logo</string>
+    <string name="logo_kind_icon">Icon · %1$s</string>
+    <string name="logo_kind_logo">Logo · %1$s</string>
+    <string name="scanned_code_desc">Card code</string>
+    <string name="rescan">Scan</string>
+    <string name="edit_number">Edit number</string>
+    <string name="save">Save</string>
+    <string name="saving">Saving…</string>
+    <string name="toast_logo_failed">Card saved, but the logo couldn\'t be downloaded.</string>
+
+    <!-- Detail -->
+    <string name="info">Information</string>
+    <string name="edit">Edit</string>
+    <string name="delete">Delete</string>
+    <string name="delete_title">Delete this card?</string>
+    <string name="delete_message">“%1$s” will be removed from the app and the widget.</string>
+    <string name="card_code_desc">Code of the %1$s card</string>
+    <string name="fullscreen_hint">Tap the code or turn your phone sideways to show it full screen.</string>
+    <string name="info_added">Added on</string>
+    <string name="info_uses">Views</string>
+    <plurals name="info_uses_count">
+        <item quantity="one">%d time</item>
+        <item quantity="other">%d times</item>
+    </plurals>
+    <string name="info_previous">Previous view</string>
+    <string name="info_first">First view</string>
+    <string name="info_format">Code format</string>
+
+    <!-- Settings -->
+    <string name="section_appearance">Appearance</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="color">Color</string>
+    <string name="accent_dynamic">Phone colors</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_red">Red</string>
+    <string name="accent_pink">Pink</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_custom">Custom color</string>
+    <string name="accent_custom_pick">Pick a custom color</string>
+    <string name="color_picker_title">Custom color</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_saturation">Saturation</string>
+    <string name="color_brightness">Brightness</string>
+    <string name="color_hex">Color code (e.g. #1E3A8A)</string>
+
+    <string name="section_language">Language</string>
+    <string name="language_system">System language</string>
+    <string name="language_hint">Your card names and numbers are not translated.</string>
+
+    <string name="section_home">Home</string>
+    <string name="columns">Cards per row</string>
+    <string name="columns_hint">“Auto” adapts to the screen width.</string>
+    <string name="columns_auto">Auto</string>
+    <string name="show_names">Show card names</string>
+    <string name="show_names_hint">Below each card\'s logo.</string>
+
+    <string name="section_card">Card screen</string>
+    <string name="brightness">Maximum brightness</string>
+    <string name="brightness_hint">Turns brightness all the way up while a card is open, so the checkout scanner reads it easily.</string>
+    <string name="logo_background">Logo color background</string>
+    <string name="logo_background_hint">Tints a card\'s screen with the main color of its logo.</string>
+
+    <string name="section_data">Data</string>
+    <string name="export_csv">Export my cards (CSV)</string>
+    <string name="export_csv_hint">Name, number and format of each card. Logos are not included.</string>
+    <string name="import_csv">Import cards (CSV)</string>
+    <string name="import_csv_hint">From a file exported by the app. Cards already in the app are skipped and logos are looked up automatically.</string>
+    <plurals name="export_done">
+        <item quantity="one">%d card exported.</item>
+        <item quantity="other">%d cards exported.</item>
+    </plurals>
+    <string name="export_failed">Export failed.</string>
+    <string name="import_done">Imported: %1$d. Already present: %2$d. Invalid: %3$d.</string>
+    <string name="import_failed">This file couldn\'t be read.</string>
+    <string name="import_empty">No cards found in this file.</string>
+
+    <!-- CSV headers -->
+    <string name="csv_header_name">Name</string>
+    <string name="csv_header_number">Number</string>
+    <string name="csv_header_format">Format</string>
+
+    <!-- Widget -->
+    <string name="section_widget">Widget</string>
+    <string name="widget_settings_title">Widget settings</string>
+    <string name="widget_settings_open">Customize the widget</string>
+    <string name="widget_settings_open_hint">Background color and opacity, cards per row, number of cards. On Android 12+: long-press the widget → Settings.</string>
+    <string name="widget_preview">Preview</string>
+    <string name="widget_bg_color">Background color</string>
+    <string name="widget_color_charcoal">Charcoal</string>
+    <string name="widget_color_black">Black</string>
+    <string name="widget_color_white">White</string>
+    <string name="widget_opacity">Background opacity</string>
+    <string name="widget_opacity_value">%1$d%%</string>
+    <string name="widget_max_cards">Number of cards shown</string>
+    <string name="widget_max_all">All</string>
+    <string name="widget_order_hint">Cards follow the home screen sort order (currently: %1$s).</string>
+    <string name="widget_brand_hint">Cards take their logo color when “Logo color background” is turned on in Settings.</string>
+    <string name="widget_sort">Sort cards</string>
+    <string name="widget_show_names">Show store names</string>
+    <string name="done">Done</string>
+</resources>
