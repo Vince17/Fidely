@@ -12,7 +12,6 @@
     <string name="ok">OK</string>
 
     <!-- Accueil -->
-    <string name="home_title">Mes cartes</string>
     <string name="settings">Paramètres</string>
     <string name="add_card">Ajouter une carte</string>
     <string name="home_empty">Aucune carte pour l\'instant.\nAppuyez sur « Ajouter une carte » pour scanner la première.</string>
@@ -98,8 +97,6 @@
     <string name="accent_green">Vert</string>
     <string name="accent_orange">Orange</string>
     <string name="accent_red">Rouge</string>
-    <string name="accent_pink">Rose</string>
-    <string name="accent_purple">Violet</string>
     <string name="accent_custom">Couleur personnalisée</string>
     <string name="accent_custom_pick">Choisir une couleur personnalisée</string>
     <string name="accent_tone">Nuance</string>
@@ -161,7 +158,6 @@
     <string name="widget_opacity_value">%1$d %%</string>
     <string name="widget_max_cards">Nombre de cartes affichées</string>
     <string name="widget_max_all">Toutes</string>
-    <string name="widget_order_hint">Les cartes suivent l\'ordre de tri de l\'accueil (actuellement : %1$s).</string>
     <string name="widget_brand_hint">Les cartes prennent la couleur de leur logo quand l\'option « Couleur du logo en fond » est activée dans les paramètres.</string>
     <string name="widget_sort">Trier les cartes</string>
     <string name="widget_show_names">Afficher le nom des enseignes</string>

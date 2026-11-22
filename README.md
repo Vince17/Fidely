@@ -2,17 +2,6 @@
 
 Application Android (Kotlin, Jetpack Compose) pour ranger ses cartes de fidélité et les présenter en caisse.
 
-## Ouvrir et lancer
-
-1. Installer **Android Studio** (version récente) et ouvrir le dossier `CartesFidelite`.
-2. Laisser la synchronisation Gradle se terminer (téléchargement des dépendances).
-3. Brancher un téléphone (ou un émulateur avec caméra) et lancer le module `app`.
-
-Si Android Studio propose de mettre à jour le plugin Android Gradle ou Kotlin, acceptez : les versions du projet
-(AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.10.01) sont volontairement anciennes et stables.
-
-Pour générer un APK en ligne de commande : `./gradlew assembleDebug` → `app/build/outputs/apk/debug/`.
-
 ## Fonctionnalités
 
 - **Scan** d'un QR code (et aussi des codes-barres courants : EAN, Code 128, etc., très fréquents sur les cartes de fidélité).
@@ -42,7 +31,7 @@ partir d'environ 3 cases de haut). Les tuiles font 66 dp de haut (`TileContent`)
   `brandfetch.clientId=VOTRE_CLIENT_ID`, et relancez une synchronisation Gradle. Sans client ID, l'app fonctionne
   mais propose uniquement la galerie pour les logos. En intégration continue : variable d'environnement
   `BRANDFETCH_CLIENT_ID`.
-- `app/build.gradle.kts` : `applicationId` (`com.example.cartes`) si vous voulez publier l'app.
+- `app/build.gradle.kts` : `applicationId` (`com.vincentb.fidely`) si vous voulez publier l'app.
 
 ## Limites connues
 
@@ -56,7 +45,7 @@ partir d'environ 3 cases de haut). Les tuiles font 66 dp de haut (`TileContent`)
 ## Structure
 
 ```
-app/src/main/java/com/example/cartes/
+app/src/main/java/com/vincentb/fidely/
   MainActivity.kt        navigation (accueil, ajout, modification, détail) + ouverture depuis le widget
   CardsApp.kt            client HTTP partagé, chargeur d'images, dépôt de données
   data/                  entité Room, DAO, dépôt (met aussi à jour le widget)

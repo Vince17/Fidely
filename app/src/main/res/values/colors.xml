@@ -6,7 +6,6 @@
     <color name="fidely_coral">#FF6B4A</color>
     <color name="fidely_amber">#FFB627</color>
     <color name="fidely_teal">#0E5A52</color>
-    <color name="fidely_navy">#1B1646</color>
 
     <color name="ic_launcher_background">@color/fidely_cream</color>
 </resources>

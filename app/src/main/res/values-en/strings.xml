@@ -12,7 +12,6 @@
     <string name="ok">OK</string>
 
     <!-- Home -->
-    <string name="home_title">My cards</string>
     <string name="settings">Settings</string>
     <string name="add_card">Add a card</string>
     <string name="home_empty">No cards yet.\nTap “Add a card” to scan your first one.</string>
@@ -98,8 +97,6 @@
     <string name="accent_green">Green</string>
     <string name="accent_orange">Orange</string>
     <string name="accent_red">Red</string>
-    <string name="accent_pink">Pink</string>
-    <string name="accent_purple">Purple</string>
     <string name="accent_custom">Custom color</string>
     <string name="accent_custom_pick">Pick a custom color</string>
     <string name="accent_tone">Shade</string>
@@ -161,7 +158,6 @@
     <string name="widget_opacity_value">%1$d%%</string>
     <string name="widget_max_cards">Number of cards shown</string>
     <string name="widget_max_all">All</string>
-    <string name="widget_order_hint">Cards follow the home screen sort order (currently: %1$s).</string>
     <string name="widget_brand_hint">Cards take their logo color when “Logo color background” is turned on in Settings.</string>
     <string name="widget_sort">Sort cards</string>
     <string name="widget_show_names">Show store names</string>

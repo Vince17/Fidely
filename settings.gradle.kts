@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "CartesFidelite"
+rootProject.name = "Fidely"
 include(":app")
