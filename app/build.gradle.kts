@@ -12,12 +12,30 @@ plugins {
  *   brandfetch.clientId=VOTRE_CLIENT_ID
  * Ou via la variable d'environnement BRANDFETCH_CLIENT_ID (ex. en intégration continue).
  */
-val brandfetchClientId: String = run {
-    val props = Properties()
-    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { props.load(it) }
-    props.getProperty("brandfetch.clientId")?.trim().takeUnless { it.isNullOrEmpty() }
-        ?: System.getenv("BRANDFETCH_CLIENT_ID").orEmpty()
+val localProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
+
+/** Lit une valeur dans local.properties, sinon dans la variable d'environnement donnée. */
+fun localOrEnv(propKey: String, envKey: String): String? =
+    localProps.getProperty(propKey)?.trim().takeUnless { it.isNullOrEmpty() }
+        ?: System.getenv(envKey)?.trim().takeUnless { it.isNullOrEmpty() }
+
+val brandfetchClientId: String = localOrEnv("brandfetch.clientId", "BRANDFETCH_CLIENT_ID").orEmpty()
+
+/**
+ * Signature de la version release (facultative) :
+ *   local.properties : signing.storeFile, signing.storePassword, signing.keyAlias, signing.keyPassword
+ *   ou variables d'environnement (GitHub Actions) : SIGNING_STORE_FILE, SIGNING_STORE_PASSWORD,
+ *   SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD.
+ * Si absente, la release n'est pas signée par Gradle (l'assistant d'Android Studio reste utilisable).
+ */
+val signingStoreFile = localOrEnv("signing.storeFile", "SIGNING_STORE_FILE")
+val signingStorePassword = localOrEnv("signing.storePassword", "SIGNING_STORE_PASSWORD")
+val signingKeyAlias = localOrEnv("signing.keyAlias", "SIGNING_KEY_ALIAS")
+val signingKeyPassword = localOrEnv("signing.keyPassword", "SIGNING_KEY_PASSWORD")
+val hasSigning = listOf(signingStoreFile, signingStorePassword, signingKeyAlias, signingKeyPassword)
+    .all { it != null }
 
 android {
     namespace = "com.vincentb.fidely"
@@ -36,8 +54,20 @@ android {
         buildConfigField("String", "BRANDFETCH_CLIENT_ID", "\"$brandfetchClientId\"")
     }
 
+    signingConfigs {
+        if (hasSigning) {
+            create("release") {
+                storeFile = rootProject.file(signingStoreFile!!)
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (hasSigning) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
