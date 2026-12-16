@@ -35,14 +35,14 @@ jobs:
       id-token: write       # attestation de provenance
       attestations: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: true
 
@@ -88,7 +88,7 @@ jobs:
         run: sha256sum Fidely-* > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       - name: Attestation de provenance (SLSA)
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@v4
         continue-on-error: true   # non disponible sur dépôt privé hors offre Enterprise
         with:
           subject-path: dist/Fidely-*
