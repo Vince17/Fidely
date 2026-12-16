@@ -84,6 +84,17 @@ android {
         compose = true
         buildConfig = true
     }
+
+    // Android Lint : bloquant sur les erreurs, rapports SARIF/HTML exploités par la CI.
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+        checkDependencies = true
+        sarifReport = true
+        htmlReport = true
+        // Les mises à jour de versions sont gérées par Dependabot, pas par Lint.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+    }
 }
 
 kotlin {
