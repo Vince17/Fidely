@@ -53,10 +53,7 @@ import java.util.concurrent.Executors
  * Appelle [onCode] une seule fois, avec le contenu brut et le nom du format (compatible ZXing).
  */
 @Composable
-fun ScannerView(
-    onCode: (code: String, format: String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun ScannerView(onCode: (code: String, format: String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -78,16 +75,16 @@ fun ScannerView(
         Column(
             modifier = modifier.padding(32.dp),
             verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
                 stringResource(R.string.camera_needed),
                 textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge
             )
             Button(
                 onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                modifier = Modifier.padding(top = 16.dp),
+                modifier = Modifier.padding(top = 16.dp)
             ) { Text(stringResource(R.string.camera_allow)) }
         }
         return
@@ -129,11 +126,11 @@ fun ScannerView(
                         lifecycleOwner,
                         CameraSelector.DEFAULT_BACK_CAMERA,
                         preview,
-                        analysis,
+                        analysis
                     )
                 }, ContextCompat.getMainExecutor(ctx))
                 previewView
-            },
+            }
         )
 
         // Cadre de visée
@@ -143,7 +140,7 @@ fun ScannerView(
                 .size(260.dp),
             color = Color.Transparent,
             shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(3.dp, Color.White),
+            border = BorderStroke(3.dp, Color.White)
         ) {}
 
         Text(
@@ -153,14 +150,12 @@ fun ScannerView(
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(32.dp),
+                .padding(32.dp)
         )
     }
 }
 
-private class BarcodeAnalyzer(
-    private val onResult: (code: String, format: String) -> Unit,
-) : ImageAnalysis.Analyzer {
+private class BarcodeAnalyzer(private val onResult: (code: String, format: String) -> Unit) : ImageAnalysis.Analyzer {
 
     private val scanner = BarcodeScanning.getClient(
         BarcodeScannerOptions.Builder()

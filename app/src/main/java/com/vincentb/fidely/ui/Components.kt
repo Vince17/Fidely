@@ -63,7 +63,7 @@ fun LogoImage(card: LoyaltyCard, modifier: Modifier = Modifier) {
             model = LogoStore.file(context, logoFile),
             contentDescription = card.name,
             contentScale = ContentScale.Fit,
-            modifier = modifier,
+            modifier = modifier
         )
     } else {
         Box(modifier, contentAlignment = Alignment.Center) {
@@ -72,18 +72,17 @@ fun LogoImage(card: LoyaltyCard, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Black,
                 // Même couleur que la carte (sans logo, elle est tirée du nom) : l'ensemble reste cohérent.
-                color = Color(CardColors.fallback(card.name)),
+                color = Color(CardColors.fallback(card.name))
             )
         }
     }
 }
 
-fun initialsOf(name: String): String =
-    name.split(' ', '-', '\'')
-        .filter { it.isNotBlank() }
-        .take(2)
-        .joinToString("") { it.first().uppercase() }
-        .ifEmpty { "?" }
+fun initialsOf(name: String): String = name.split(' ', '-', '\'')
+    .filter { it.isNotBlank() }
+    .take(2)
+    .joinToString("") { it.first().uppercase() }
+    .ifEmpty { "?" }
 
 /**
  * Couleur de marque d'une carte (ARGB) : couleur majoritaire du logo, sinon couleur tirée du nom.
@@ -94,7 +93,9 @@ fun rememberBrandColor(card: LoyaltyCard, enabled: Boolean): Int? {
     val context = LocalContext.current
     val color by produceState<Int?>(
         initialValue = if (enabled && card.logoFile == null) CardColors.fallback(card.name) else null,
-        card.logoFile, card.name, enabled,
+        card.logoFile,
+        card.name,
+        enabled
     ) {
         val computed = if (!enabled) {
             null
@@ -118,7 +119,7 @@ fun WalletCard(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
-    logo: @Composable (Modifier) -> Unit,
+    logo: @Composable (Modifier) -> Unit
 ) {
     val containerColor = brandColor?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceContainerHigh
     val contentColor = brandColor?.let { Color(CardColors.onColor(it)) } ?: MaterialTheme.colorScheme.onSurface
@@ -127,20 +128,24 @@ fun WalletCard(
     val inner = if (compact) 4.dp else 10.dp
 
     val content: @Composable () -> Unit = {
-        Column(Modifier
-            .fillMaxSize()
-            .padding(inner)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(inner)
+        ) {
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(if (compact) 6.dp else 14.dp))
                     .background(Color.White),
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.Center
             ) {
-                logo(Modifier
-                    .fillMaxSize()
-                    .padding(if (compact) 4.dp else 8.dp))
+                logo(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(if (compact) 4.dp else 8.dp)
+                )
             }
             if (showName) {
                 Spacer(Modifier.height(if (compact) 2.dp else 6.dp))
@@ -150,7 +155,7 @@ fun WalletCard(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 2.dp),
+                    modifier = Modifier.padding(horizontal = 2.dp)
                 )
             }
         }
@@ -176,7 +181,7 @@ fun FidelyBrand(modifier: Modifier = Modifier) {
         Image(
             painter = painterResource(R.drawable.ic_fidely_logo),
             contentDescription = null,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier.size(36.dp)
         )
         Spacer(Modifier.width(10.dp))
         Text(
@@ -186,7 +191,7 @@ fun FidelyBrand(modifier: Modifier = Modifier) {
             fontSize = 28.sp,
             // -2,64 px pour 88 px dans le SVG d'origine, soit -0,03 em.
             letterSpacing = (-0.03).em,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -204,7 +209,7 @@ fun ValueSlider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     steps: Int = 0,
     colors: SliderColors = SliderDefaults.colors(),
-    track: (@Composable (SliderState) -> Unit)? = null,
+    track: (@Composable (SliderState) -> Unit)? = null
 ) {
     val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
     LaunchedEffect(value) { state.value = value }

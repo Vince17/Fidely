@@ -55,8 +55,7 @@ object CardsCsv {
         }
     }
 
-    private fun List<String>.isHeader(): Boolean =
-        getOrNull(1)?.let { normalize(it) in NUMBER_HEADERS } == true
+    private fun List<String>.isHeader(): Boolean = getOrNull(1)?.let { normalize(it) in NUMBER_HEADERS } == true
 
     private fun normalize(value: String): String =
         Normalizer.normalize(value.trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
@@ -78,14 +77,26 @@ object CardsCsv {
         while (i < text.length) {
             val c = text[i]
             when {
-                inQuotes && c == '"' && text.getOrNull(i + 1) == '"' -> { cell.append('"'); i++ }
+                inQuotes && c == '"' && text.getOrNull(i + 1) == '"' -> {
+                    cell.append('"')
+                    i++
+                }
+
                 c == '"' && (inQuotes || cell.isEmpty()) -> inQuotes = !inQuotes
-                !inQuotes && c == separator -> { row += cell.toString(); cell.clear() }
+
+                !inQuotes && c == separator -> {
+                    row += cell.toString()
+                    cell.clear()
+                }
+
                 !inQuotes && (c == '\n' || c == '\r') -> {
                     if (c == '\r' && text.getOrNull(i + 1) == '\n') i++
-                    row += cell.toString(); cell.clear()
-                    rows += row; row = mutableListOf()
+                    row += cell.toString()
+                    cell.clear()
+                    rows += row
+                    row = mutableListOf()
                 }
+
                 else -> cell.append(c)
             }
             i++

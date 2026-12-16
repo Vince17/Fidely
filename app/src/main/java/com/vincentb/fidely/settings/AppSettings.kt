@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class ThemeMode(@StringRes val label: Int) {
     SYSTEM(R.string.theme_system),
     LIGHT(R.string.theme_light),
-    DARK(R.string.theme_dark),
+    DARK(R.string.theme_dark)
 }
 
 /**
@@ -24,13 +24,13 @@ enum class AccentColor(@StringRes val label: Int) {
     GREEN(R.string.accent_green),
     ORANGE(R.string.accent_orange),
     RED(R.string.accent_red),
-    CUSTOM(R.string.accent_custom),
+    CUSTOM(R.string.accent_custom)
 }
 
 enum class CardSort(@StringRes val label: Int) {
     FREQUENT(R.string.sort_frequent),
     ALPHABETICAL(R.string.sort_alphabetical),
-    RECENT(R.string.sort_recent),
+    RECENT(R.string.sort_recent)
 }
 
 data class AppSettings(
@@ -61,7 +61,7 @@ data class AppSettings(
     /** Ordre des cartes dans le widget, indépendant de celui de l'accueil. */
     val widgetSort: CardSort = CardSort.FREQUENT,
     /** Nom de l'enseigne écrit sur chaque carte du widget. */
-    val widgetShowNames: Boolean = true,
+    val widgetShowNames: Boolean = true
 )
 
 /** Tons du nuancier proposés comme couleur principale (index 6 à 9 = tons 600 à 900). */
@@ -123,7 +123,7 @@ class SettingsRepository(context: Context) {
                 .coerceIn(WIDGET_MIN_COLUMNS, WIDGET_MAX_COLUMNS),
             widgetMaxCards = prefs.getInt(KEY_WIDGET_MAX, defaults.widgetMaxCards),
             widgetSort = enumOrDefault(prefs.getString(KEY_WIDGET_SORT, null), defaults.widgetSort),
-            widgetShowNames = prefs.getBoolean(KEY_WIDGET_NAMES, defaults.widgetShowNames),
+            widgetShowNames = prefs.getBoolean(KEY_WIDGET_NAMES, defaults.widgetShowNames)
         )
     }
 

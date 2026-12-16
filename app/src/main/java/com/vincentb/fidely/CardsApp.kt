@@ -19,7 +19,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
-class CardsApp : Application(), ImageLoaderFactory {
+class CardsApp :
+    Application(),
+    ImageLoaderFactory {
 
     /**
      * Client HTTP partagé (recherche + téléchargement des logos + aperçus Coil).
@@ -54,8 +56,13 @@ class CardsApp : Application(), ImageLoaderFactory {
             settings.settings
                 .map {
                     listOf(
-                        it.widgetColor, it.widgetOpacity, it.widgetColumns, it.widgetMaxCards,
-                        it.widgetSort, it.widgetShowNames, it.logoBackground,
+                        it.widgetColor,
+                        it.widgetOpacity,
+                        it.widgetColumns,
+                        it.widgetMaxCards,
+                        it.widgetSort,
+                        it.widgetShowNames,
+                        it.logoBackground
                     )
                 }
                 .distinctUntilChanged()
@@ -65,9 +72,8 @@ class CardsApp : Application(), ImageLoaderFactory {
         }
     }
 
-    override fun newImageLoader(): ImageLoader =
-        ImageLoader.Builder(this)
-            .okHttpClient(httpClient)
-            .crossfade(true)
-            .build()
+    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+        .okHttpClient(httpClient)
+        .crossfade(true)
+        .build()
 }

@@ -36,14 +36,11 @@ data class EditUiState(
     val existingLogoFile: String? = null,
     val saving: Boolean = false,
     val finished: Boolean = false,
-    val logoWarning: Boolean = false,
+    val logoWarning: Boolean = false
 )
 
 /** Sert à la fois à l'ajout (pas d'argument « cardId ») et à la modification d'une carte. */
-class EditViewModel(
-    app: Application,
-    savedState: SavedStateHandle,
-) : AndroidViewModel(app) {
+class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidViewModel(app) {
 
     private val repository = (app as CardsApp).repository
     private val editingId: Long? = savedState.get<Long>("cardId")
@@ -71,7 +68,7 @@ class EditViewModel(
                         format = card.format,
                         name = card.name,
                         existingLogoFile = card.logoFile,
-                        logo = if (card.logoFile != null) LogoChoice.Keep else LogoChoice.None,
+                        logo = if (card.logoFile != null) LogoChoice.Keep else LogoChoice.None
                     )
                 }
             }
@@ -98,7 +95,7 @@ class EditViewModel(
                 previousCode = it.code,
                 previousFormat = it.format,
                 code = null,
-                manualEntry = manual,
+                manualEntry = manual
             )
         }
     }
@@ -120,7 +117,7 @@ class EditViewModel(
                 it.copy(
                     candidates = emptyList(),
                     searching = false,
-                    logo = if (manualChoice) it.logo else LogoChoice.None,
+                    logo = if (manualChoice) it.logo else LogoChoice.None
                 )
             }
             return
@@ -144,7 +141,7 @@ class EditViewModel(
                         manualChoice -> s.logo
                         results.isNotEmpty() -> LogoChoice.Remote(results.first().imageUrl)
                         else -> LogoChoice.None
-                    },
+                    }
                 )
             }
         }

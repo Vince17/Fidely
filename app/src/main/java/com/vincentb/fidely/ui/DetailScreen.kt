@@ -96,10 +96,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-class DetailViewModel(
-    app: Application,
-    savedState: SavedStateHandle,
-) : AndroidViewModel(app) {
+class DetailViewModel(app: Application, savedState: SavedStateHandle) : AndroidViewModel(app) {
     private val repository = (app as CardsApp).repository
     private val cardId: Long = savedState.get<Long>("cardId") ?: -1L
 
@@ -140,11 +137,7 @@ class DetailViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(
-    onBack: () -> Unit,
-    onEdit: (Long) -> Unit,
-    viewModel: DetailViewModel = viewModel(),
-) {
+fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailViewModel = viewModel()) {
     val card by viewModel.card.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val previousUse by viewModel.previousUse.collectAsStateWithLifecycle()
@@ -163,7 +156,7 @@ fun DetailScreen(
         BackHandler(enabled = !landscape) { fullscreenRequested = false }
         FullscreenBarcode(
             card = current0,
-            onTap = { if (!landscape) fullscreenRequested = false },
+            onTap = { if (!landscape) fullscreenRequested = false }
         )
         return
     }
@@ -189,7 +182,7 @@ fun DetailScreen(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent,
                     navigationIconContentColor = contentColor,
-                    actionIconContentColor = contentColor,
+                    actionIconContentColor = contentColor
                 ),
                 title = {},
                 navigationIcon = {
@@ -209,9 +202,9 @@ fun DetailScreen(
                             Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete))
                         }
                     }
-                },
+                }
             )
-        },
+        }
     ) { padding ->
         val c = card
         if (c != null) {
@@ -220,12 +213,14 @@ fun DetailScreen(
                 onBarcodeClick = { fullscreenRequested = true },
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding),
+                    .padding(padding)
             )
         } else {
-            Box(Modifier
-                .fillMaxSize()
-                .padding(padding))
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            )
         }
     }
 
@@ -246,17 +241,13 @@ fun DetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) }
-            },
+            }
         )
     }
 }
 
 @Composable
-private fun DetailContent(
-    card: LoyaltyCard,
-    onBarcodeClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun DetailContent(card: LoyaltyCard, onBarcodeClick: () -> Unit, modifier: Modifier = Modifier) {
     val bitmap by produceState<Bitmap?>(initialValue = null, card.code, card.format) {
         val rendered = withContext(Dispatchers.Default) { BarcodeRenderer.render(card.code, card.format) }
         value = rendered
@@ -267,22 +258,25 @@ private fun DetailContent(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = Color.White,
-            shadowElevation = 2.dp,
+            shadowElevation = 2.dp
         ) {
-            LogoImage(card, Modifier
-                .size(width = 200.dp, height = 110.dp)
-                .padding(12.dp))
+            LogoImage(
+                card,
+                Modifier
+                    .size(width = 200.dp, height = 110.dp)
+                    .padding(12.dp)
+            )
         }
 
         Text(
             card.name,
             style = MaterialTheme.typography.headlineMedium,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Center
         )
 
         Surface(
@@ -292,7 +286,7 @@ private fun DetailContent(
             onClick = onBarcodeClick,
             modifier = Modifier
                 .widthIn(max = 420.dp)
-                .fillMaxWidth(),
+                .fillMaxWidth()
         ) {
             val bmp = bitmap
             if (bmp != null) {
@@ -304,12 +298,14 @@ private fun DetailContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(20.dp)
-                        .aspectRatio(bmp.width.toFloat() / bmp.height),
+                        .aspectRatio(bmp.width.toFloat() / bmp.height)
                 )
             } else {
-                Box(Modifier
-                    .fillMaxWidth()
-                    .height(200.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                )
             }
         }
 
@@ -317,13 +313,13 @@ private fun DetailContent(
             card.code,
             style = MaterialTheme.typography.bodyMedium,
             fontFamily = FontFamily.Monospace,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Center
         )
         Text(
             stringResource(R.string.fullscreen_hint),
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 24.dp),
+            modifier = Modifier.padding(bottom = 24.dp)
         )
     }
 }
@@ -349,16 +345,16 @@ private fun CardInfoDialog(card: LoyaltyCard, previousUse: Long?, onDismiss: () 
                 InfoRow(stringResource(R.string.info_added), formatDate(card.createdAt, locale))
                 InfoRow(
                     stringResource(R.string.info_uses),
-                    resources.getQuantityString(R.plurals.info_uses_count, card.useCount, card.useCount),
+                    resources.getQuantityString(R.plurals.info_uses_count, card.useCount, card.useCount)
                 )
                 InfoRow(
                     stringResource(R.string.info_previous),
-                    previousUse?.let { formatDate(it, locale) } ?: stringResource(R.string.info_first),
+                    previousUse?.let { formatDate(it, locale) } ?: stringResource(R.string.info_first)
                 )
                 InfoRow(stringResource(R.string.info_format), barcodeFormatLabel(card.format))
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } }
     )
 }
 
@@ -368,7 +364,7 @@ private fun InfoRow(label: String, value: String) {
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(value, style = MaterialTheme.typography.bodyLarge)
     }
@@ -392,10 +388,10 @@ private fun FullscreenBarcode(card: LoyaltyCard, onTap: () -> Unit) {
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onTap,
+                onClick = onTap
             )
             .padding(horizontal = 12.dp, vertical = 16.dp),
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.Center
     ) {
         bitmap?.let { bmp ->
             Image(
@@ -403,7 +399,7 @@ private fun FullscreenBarcode(card: LoyaltyCard, onTap: () -> Unit) {
                 contentDescription = stringResource(R.string.card_code_desc, card.name),
                 contentScale = ContentScale.Fit,
                 filterQuality = FilterQuality.None,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize()
             )
         }
     }

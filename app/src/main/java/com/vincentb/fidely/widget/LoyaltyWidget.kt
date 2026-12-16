@@ -73,12 +73,7 @@ private val CardIdKey = ActionParameters.Key<Long>(MainActivity.EXTRA_CARD_ID)
 private data class WidgetTile(val id: Long, val name: String, val logo: Bitmap?, val brandColor: Int?)
 
 /** Apparence du widget, tirée des paramètres (modifiables via l'écran de configuration du widget). */
-private data class WidgetStyle(
-    val background: Color,
-    val columns: Int,
-    val showNames: Boolean,
-    val textColor: Color,
-)
+private data class WidgetStyle(val background: Color, val columns: Int, val showNames: Boolean, val textColor: Color)
 
 class LoyaltyWidget : GlanceAppWidget() {
 
@@ -102,7 +97,10 @@ class LoyaltyWidget : GlanceAppWidget() {
             val cards by cardsFlow.collectAsState(initial = firstCards)
             val tiles by produceState(
                 initialValue = firstTiles,
-                cards, settings.widgetSort, settings.widgetMaxCards, settings.logoBackground,
+                cards,
+                settings.widgetSort,
+                settings.widgetMaxCards,
+                settings.logoBackground
             ) {
                 value = loadTiles(context, cards, settings)
             }
@@ -125,9 +123,12 @@ private suspend fun loadTiles(context: Context, cards: List<LoyaltyCard>, settin
                     logo = logo,
                     brandColor = when {
                         !settings.logoBackground -> null
-                        file != null && logo != null -> LogoColors.dominant(file, logo) ?: CardColors.fallback(card.name)
+
+                        file != null && logo != null -> LogoColors.dominant(file, logo)
+                            ?: CardColors.fallback(card.name)
+
                         else -> CardColors.fallback(card.name)
-                    },
+                    }
                 )
             }
     }
@@ -141,7 +142,7 @@ private fun styleOf(settings: AppSettings) = WidgetStyle(
         Color.Black
     } else {
         Color.White
-    },
+    }
 )
 
 @Composable
@@ -157,25 +158,29 @@ private fun WidgetContent(tiles: List<WidgetTile>, style: WidgetStyle, emptyText
             .fillMaxSize()
             .background(ColorProvider(style.background))
             .cornerRadius(24.dp)
-            .padding(WIDGET_PADDING),
+            .padding(WIDGET_PADDING)
     ) {
         if (tiles.isEmpty()) {
             Box(
                 modifier = GlanceModifier
                     .fillMaxSize()
                     .clickable(actionStartActivity(Intent(context, MainActivity::class.java))),
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = emptyText,
-                    style = TextStyle(color = ColorProvider(style.textColor), fontSize = 13.sp, textAlign = TextAlign.Center),
-                    modifier = GlanceModifier.padding(12.dp),
+                    style = TextStyle(
+                        color = ColorProvider(style.textColor),
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center
+                    ),
+                    modifier = GlanceModifier.padding(12.dp)
                 )
             }
         } else {
             LazyVerticalGrid(
                 gridCells = GridCells.Fixed(style.columns),
-                modifier = GlanceModifier.fillMaxSize(),
+                modifier = GlanceModifier.fillMaxSize()
             ) {
                 items(tiles, itemId = { it.id }) { tile ->
                     TileContent(tile, style, tileHeight, tileWidth, context)
@@ -204,7 +209,7 @@ private fun TileContent(tile: WidgetTile, style: WidgetStyle, height: Dp, width:
                 .background(ColorProvider(cardColor))
                 .cornerRadius(if (small) 8.dp else 12.dp)
                 .padding(inner)
-                .clickable(actionStartActivity(openCard, actionParametersOf(CardIdKey to tile.id))),
+                .clickable(actionStartActivity(openCard, actionParametersOf(CardIdKey to tile.id)))
         ) {
             Box(
                 modifier = GlanceModifier
@@ -213,14 +218,14 @@ private fun TileContent(tile: WidgetTile, style: WidgetStyle, height: Dp, width:
                     .background(ColorProvider(Color.White))
                     .cornerRadius(if (small) 5.dp else 8.dp)
                     .padding(if (small) 2.dp else 4.dp),
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.Center
             ) {
                 if (tile.logo != null) {
                     Image(
                         provider = ImageProvider(tile.logo),
                         contentDescription = tile.name,
                         contentScale = ContentScale.Fit,
-                        modifier = GlanceModifier.fillMaxSize(),
+                        modifier = GlanceModifier.fillMaxSize()
                     )
                 } else {
                     Text(
@@ -229,8 +234,8 @@ private fun TileContent(tile: WidgetTile, style: WidgetStyle, height: Dp, width:
                             color = ColorProvider(Color(CardColors.fallback(tile.name))),
                             fontSize = if (small) 13.sp else 18.sp,
                             fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                        ),
+                            textAlign = TextAlign.Center
+                        )
                     )
                 }
             }
@@ -241,18 +246,17 @@ private fun TileContent(tile: WidgetTile, style: WidgetStyle, height: Dp, width:
                     style = TextStyle(
                         color = ColorProvider(onCard),
                         fontSize = if (small) 9.sp else 11.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Medium
                     ),
-                    modifier = GlanceModifier.padding(start = 2.dp, top = 2.dp),
+                    modifier = GlanceModifier.padding(start = 2.dp, top = 2.dp)
                 )
             }
         }
     }
 }
 
-private fun initials(name: String): String =
-    name.split(' ', '-', '\'')
-        .filter { it.isNotBlank() }
-        .take(2)
-        .joinToString("") { it.first().uppercase() }
-        .ifEmpty { "?" }
+private fun initials(name: String): String = name.split(' ', '-', '\'')
+    .filter { it.isNotBlank() }
+    .take(2)
+    .joinToString("") { it.first().uppercase() }
+    .ifEmpty { "?" }

@@ -61,8 +61,7 @@ class MainActivity : AppCompatActivity() {
         pendingCardId.value = readCardId(intent)
     }
 
-    private fun readCardId(intent: Intent?): Long? =
-        intent?.getLongExtra(EXTRA_CARD_ID, -1L)?.takeIf { it > 0 }
+    private fun readCardId(intent: Intent?): Long? = intent?.getLongExtra(EXTRA_CARD_ID, -1L)?.takeIf { it > 0 }
 
     companion object {
         /** Même nom que la clé d'ActionParameters utilisée par le widget. */
@@ -80,13 +79,13 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
             HomeScreen(
                 onAdd = { navController.navigate("add") },
                 onOpen = { id -> navController.navigate("detail/$id") },
-                onSettings = { navController.navigate("settings") },
+                onSettings = { navController.navigate("settings") }
             )
         }
         composable("settings") {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
-                onWidgetSettings = { navController.navigate("widget_settings") },
+                onWidgetSettings = { navController.navigate("widget_settings") }
             )
         }
         composable("widget_settings") {
@@ -101,7 +100,7 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
         composable("detail/{cardId}", arguments = cardIdArg) {
             DetailScreen(
                 onBack = { navController.popBackStack() },
-                onEdit = { id -> navController.navigate("edit/$id") },
+                onEdit = { id -> navController.navigate("edit/$id") }
             )
         }
     }

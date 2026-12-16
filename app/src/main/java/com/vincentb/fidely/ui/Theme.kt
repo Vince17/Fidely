@@ -28,7 +28,7 @@ private val ExpressiveShapes = Shapes(
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(18.dp),
     large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    extraLarge = RoundedCornerShape(32.dp)
 )
 
 /** Les couleurs dynamiques (Material You) n'existent qu'à partir d'Android 12. */
@@ -43,16 +43,20 @@ private class Palette(
     val darkOnPrimary: Color,
     val darkContainer: Color,
     val darkOnContainer: Color,
-    val onPrimary: Color = Color.White,
+    val onPrimary: Color = Color.White
 )
 
 private fun AccentColor.palette(customColor: Int, tone: Int): Palette = when (this) {
     AccentColor.CUSTOM -> seedPalette(customColor)
+
     // « Couleurs du téléphone » indisponible (avant Android 12) : bleu Fidely.
     AccentColor.DYNAMIC, AccentColor.BLUE -> FidelyTones.Blue.palette(tone)
+
     AccentColor.GREEN -> FidelyTones.Green.palette(tone)
+
     // Le conteneur orange prend le ton 300 : le ton 200 se confond avec le fond crème.
     AccentColor.ORANGE -> FidelyTones.Orange.palette(tone, container = FidelyTones.Orange.t300)
+
     AccentColor.RED -> FidelyTones.Red.palette(tone)
 }
 
@@ -71,9 +75,17 @@ val AccentColor.scale: TonalScale?
  * Contrastes vérifiés : t700 avec texte blanc ≥ 4,5:1 ; t300 sur le fond sombre ≥ 9:1.
  */
 class TonalScale(
-    val t50: Color, val t100: Color, val t200: Color, val t300: Color, val t400: Color,
-    val t500: Color, val t600: Color, val t700: Color, val t800: Color, val t900: Color,
-    val t950: Color,
+    val t50: Color,
+    val t100: Color,
+    val t200: Color,
+    val t300: Color,
+    val t400: Color,
+    val t500: Color,
+    val t600: Color,
+    val t700: Color,
+    val t800: Color,
+    val t900: Color,
+    val t950: Color
 ) {
     val tones: List<Color> get() = listOf(t50, t100, t200, t300, t400, t500, t600, t700, t800, t900, t950)
 
@@ -100,7 +112,7 @@ private fun TonalScale.palette(tone: Int, container: Color = t200): Palette {
         darkPrimary = darkPrimary,
         darkOnPrimary = readableOn(darkPrimary, t950),
         darkContainer = t800,
-        darkOnContainer = t100,
+        darkOnContainer = t100
     )
 }
 
@@ -113,28 +125,28 @@ object FidelyTones {
     val Blue = TonalScale(
         Color(0xFFF3F5FC), Color(0xFFE4E9F8), Color(0xFFC9D3F1), Color(0xFFA3B4E6),
         Color(0xFF7A8FD6), Color(0xFF5A6EC4), Color(0xFF4555AC), Color(0xFF36438F),
-        Color(0xFF2C3672), Color(0xFF242B5A), Color(0xFF1B1646),
+        Color(0xFF2C3672), Color(0xFF242B5A), Color(0xFF1B1646)
     )
 
     /** Orange chaud construit autour du crème Fidely (t100 = #FFF3E0), vers le terracotta. */
     val Orange = TonalScale(
         Color(0xFFFFFAF2), Color(0xFFFFF3E0), Color(0xFFFFE3C2), Color(0xFFFFCB94),
         Color(0xFFFFAB5E), Color(0xFFF98B3A), Color(0xFFE86F22), Color(0xFFC25516),
-        Color(0xFF9A4114), Color(0xFF733114), Color(0xFF401A0B),
+        Color(0xFF9A4114), Color(0xFF733114), Color(0xFF401A0B)
     )
 
     /** Vert émeraude / sapin, dans la lignée du teal du logo (#0E5A52). */
     val Green = TonalScale(
         Color(0xFFEEF8F4), Color(0xFFD6EFE6), Color(0xFFAEDFCD), Color(0xFF7FC8AF),
         Color(0xFF4FAC8F), Color(0xFF2E9075), Color(0xFF1F755F), Color(0xFF155E4D),
-        Color(0xFF124A3E), Color(0xFF103D34), Color(0xFF06221D),
+        Color(0xFF124A3E), Color(0xFF103D34), Color(0xFF06221D)
     )
 
     /** Rouge corail chaud, dérivé du corail du logo (#FF6B4A). */
     val Red = TonalScale(
         Color(0xFFFFF4F0), Color(0xFFFFE6DE), Color(0xFFFFCCBD), Color(0xFFFFA791),
         Color(0xFFFF7B5E), Color(0xFFF5553A), Color(0xFFDE3B24), Color(0xFFB82D1B),
-        Color(0xFF942719), Color(0xFF7A2419), Color(0xFF420E08),
+        Color(0xFF942719), Color(0xFF7A2419), Color(0xFF420E08)
     )
 }
 
@@ -153,6 +165,7 @@ private fun seedPalette(seed: Int): Palette {
     val hsl = FloatArray(3).also { ColorUtils.colorToHSL(seed, it) }
     val hue = hsl[0]
     val sat = hsl[1]
+
     fun tone(lightness: Float, saturation: Float = sat) =
         ColorUtils.HSLToColor(floatArrayOf(hue, saturation.coerceIn(0f, 1f), lightness.coerceIn(0f, 1f)))
 
@@ -175,34 +188,33 @@ private fun seedPalette(seed: Int): Palette {
         darkPrimary = Color(dark),
         darkOnPrimary = Color(tone(0.14f)),
         darkContainer = Color(tone(0.28f, sat * 0.8f)),
-        darkOnContainer = Color(tone(0.90f)),
+        darkOnContainer = Color(tone(0.90f))
     )
 }
 
-private fun Palette.scheme(dark: Boolean): ColorScheme =
-    if (dark) {
-        darkColorScheme(
-            primary = darkPrimary,
-            onPrimary = darkOnPrimary,
-            primaryContainer = darkContainer,
-            onPrimaryContainer = darkOnContainer,
-            secondary = darkPrimary,
-            onSecondary = darkOnPrimary,
-            secondaryContainer = darkContainer,
-            onSecondaryContainer = darkOnContainer,
-        )
-    } else {
-        lightColorScheme(
-            primary = primary,
-            onPrimary = onPrimary,
-            onSecondary = onPrimary,
-            primaryContainer = container,
-            onPrimaryContainer = onContainer,
-            secondary = primary,
-            secondaryContainer = container,
-            onSecondaryContainer = onContainer,
-        )
-    }
+private fun Palette.scheme(dark: Boolean): ColorScheme = if (dark) {
+    darkColorScheme(
+        primary = darkPrimary,
+        onPrimary = darkOnPrimary,
+        primaryContainer = darkContainer,
+        onPrimaryContainer = darkOnContainer,
+        secondary = darkPrimary,
+        onSecondary = darkOnPrimary,
+        secondaryContainer = darkContainer,
+        onSecondaryContainer = darkOnContainer
+    )
+} else {
+    lightColorScheme(
+        primary = primary,
+        onPrimary = onPrimary,
+        onSecondary = onPrimary,
+        primaryContainer = container,
+        onPrimaryContainer = onContainer,
+        secondary = primary,
+        secondaryContainer = container,
+        onSecondaryContainer = onContainer
+    )
+}
 
 @Composable
 fun AppSettings.isDarkTheme(): Boolean = when (themeMode) {
@@ -236,43 +248,42 @@ object FidelyColors {
  * Fonds de l'application aux couleurs Fidely, quelle que soit la couleur d'accent :
  * crème en clair (texte bleu nuit, comme le logo), variante sombre et chaude du crème en sombre.
  */
-private fun ColorScheme.withFidelySurfaces(dark: Boolean): ColorScheme =
-    if (dark) {
-        copy(
-            background = Color(0xFF17130E),
-            onBackground = Color(0xFFF5EBDD),
-            surface = Color(0xFF17130E),
-            onSurface = Color(0xFFF5EBDD),
-            surfaceVariant = Color(0xFF3A3229),
-            onSurfaceVariant = Color(0xFFD5C7B4),
-            surfaceDim = Color(0xFF17130E),
-            surfaceBright = Color(0xFF3F372E),
-            surfaceContainerLowest = Color(0xFF110E0A),
-            surfaceContainerLow = Color(0xFF1F1A14),
-            surfaceContainer = Color(0xFF241E18),
-            surfaceContainerHigh = Color(0xFF2E2720),
-            surfaceContainerHighest = Color(0xFF3A3229),
-            outlineVariant = Color(0xFF4F4538),
-            inverseSurface = FidelyColors.Cream,
-            inverseOnSurface = FidelyColors.Navy,
-        )
-    } else {
-        copy(
-            background = FidelyColors.Cream,
-            onBackground = FidelyColors.Navy,
-            surface = FidelyColors.Cream,
-            onSurface = FidelyColors.Navy,
-            surfaceVariant = Color(0xFFF0E2CC),
-            onSurfaceVariant = Color(0xFF574E63),
-            surfaceDim = Color(0xFFE8DAC4),
-            surfaceBright = FidelyColors.Cream,
-            surfaceContainerLowest = Color(0xFFFFFBF5),
-            surfaceContainerLow = Color(0xFFFFF7EA),
-            surfaceContainer = Color(0xFFFBEEDA),
-            surfaceContainerHigh = Color(0xFFF6E8D2),
-            surfaceContainerHighest = Color(0xFFF0E2CC),
-            outlineVariant = Color(0xFFDDCDB6),
-            inverseSurface = Color(0xFF2E2A3F),
-            inverseOnSurface = FidelyColors.Cream,
-        )
-    }
+private fun ColorScheme.withFidelySurfaces(dark: Boolean): ColorScheme = if (dark) {
+    copy(
+        background = Color(0xFF17130E),
+        onBackground = Color(0xFFF5EBDD),
+        surface = Color(0xFF17130E),
+        onSurface = Color(0xFFF5EBDD),
+        surfaceVariant = Color(0xFF3A3229),
+        onSurfaceVariant = Color(0xFFD5C7B4),
+        surfaceDim = Color(0xFF17130E),
+        surfaceBright = Color(0xFF3F372E),
+        surfaceContainerLowest = Color(0xFF110E0A),
+        surfaceContainerLow = Color(0xFF1F1A14),
+        surfaceContainer = Color(0xFF241E18),
+        surfaceContainerHigh = Color(0xFF2E2720),
+        surfaceContainerHighest = Color(0xFF3A3229),
+        outlineVariant = Color(0xFF4F4538),
+        inverseSurface = FidelyColors.Cream,
+        inverseOnSurface = FidelyColors.Navy
+    )
+} else {
+    copy(
+        background = FidelyColors.Cream,
+        onBackground = FidelyColors.Navy,
+        surface = FidelyColors.Cream,
+        onSurface = FidelyColors.Navy,
+        surfaceVariant = Color(0xFFF0E2CC),
+        onSurfaceVariant = Color(0xFF574E63),
+        surfaceDim = Color(0xFFE8DAC4),
+        surfaceBright = FidelyColors.Cream,
+        surfaceContainerLowest = Color(0xFFFFFBF5),
+        surfaceContainerLow = Color(0xFFFFF7EA),
+        surfaceContainer = Color(0xFFFBEEDA),
+        surfaceContainerHigh = Color(0xFFF6E8D2),
+        surfaceContainerHighest = Color(0xFFF0E2CC),
+        outlineVariant = Color(0xFFDDCDB6),
+        inverseSurface = Color(0xFF2E2A3F),
+        inverseOnSurface = FidelyColors.Cream
+    )
+}

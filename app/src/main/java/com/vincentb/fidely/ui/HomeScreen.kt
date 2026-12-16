@@ -76,13 +76,10 @@ data class HomeUiState(
     val totalCount: Int = 0,
     val cards: List<LoyaltyCard> = emptyList(),
     val query: String = "",
-    val settings: AppSettings = AppSettings(),
+    val settings: AppSettings = AppSettings()
 )
 
-class HomeViewModel(
-    app: Application,
-    private val savedState: SavedStateHandle,
-) : AndroidViewModel(app) {
+class HomeViewModel(app: Application, private val savedState: SavedStateHandle) : AndroidViewModel(app) {
 
     private val settingsRepository = (app as CardsApp).settings
     private val query: StateFlow<String> = savedState.getStateFlow(KEY_QUERY, "")
@@ -90,7 +87,7 @@ class HomeViewModel(
     val state: StateFlow<HomeUiState> = combine(
         (app as CardsApp).repository.observeAll(),
         query,
-        settingsRepository.settings,
+        settingsRepository.settings
     ) { all, q, settings ->
         val needle = q.searchKey()
         HomeUiState(
@@ -99,7 +96,7 @@ class HomeViewModel(
                 .filter { needle.isEmpty() || it.name.searchKey().contains(needle) }
                 .sortedWith(comparatorFor(settings.sort)),
             query = q,
-            settings = settings,
+            settings = settings
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
@@ -117,9 +114,8 @@ class HomeViewModel(
 }
 
 /** Texte normalisé pour la recherche : minuscules, sans accents, sans espaces superflus. */
-private fun String.searchKey(): String =
-    Normalizer.normalize(trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "")
+private fun String.searchKey(): String = Normalizer.normalize(trim().lowercase(Locale.ROOT), Normalizer.Form.NFD)
+    .replace(Regex("\\p{Mn}+"), "")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,7 +123,7 @@ fun HomeScreen(
     onAdd: () -> Unit,
     onOpen: (Long) -> Unit,
     onSettings: () -> Unit,
-    viewModel: HomeViewModel = viewModel(),
+    viewModel: HomeViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val settings = state.settings
@@ -148,7 +144,7 @@ fun HomeScreen(
                         Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
                     }
                 },
-                scrollBehavior = scrollBehavior,
+                scrollBehavior = scrollBehavior
             )
         },
         floatingActionButton = {
@@ -157,20 +153,23 @@ fun HomeScreen(
                 expanded = fabExpanded,
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = { Text(stringResource(R.string.add_card)) },
-                shape = MaterialTheme.shapes.large,
+                shape = MaterialTheme.shapes.large
             )
-        },
+        }
     ) { padding ->
         if (state.totalCount == 0) {
-            Box(Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(32.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(32.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     stringResource(R.string.home_empty),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             return@Scaffold
@@ -188,21 +187,21 @@ fun HomeScreen(
                 .padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // En-tête qui défile avec la grille : recherche puis tri.
             item(span = { GridItemSpan(maxLineSpan) }, key = "search") {
                 SearchField(
                     query = state.query,
                     onQueryChange = viewModel::onQueryChange,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
             item(span = { GridItemSpan(maxLineSpan) }, key = "sort") {
                 SortBar(
                     count = state.cards.size,
                     selected = settings.sort,
-                    onSelect = viewModel::onSortChange,
+                    onSelect = viewModel::onSortChange
                 )
             }
 
@@ -215,7 +214,7 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(32.dp),
+                            .padding(32.dp)
                     )
                 }
             }
@@ -226,7 +225,7 @@ fun HomeScreen(
                     brandColor = rememberBrandColor(card, settings.logoBackground),
                     showName = settings.showCardNames,
                     onClick = { onOpen(card.id) },
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem()
                 ) { logoModifier -> LogoImage(card, logoModifier) }
             }
         }
@@ -235,11 +234,7 @@ fun HomeScreen(
 
 /** Barre de recherche Material 3 : pleine largeur, très arrondie, fond tonal, sans soulignement. */
 @Composable
-private fun SearchField(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
     val focusManager = LocalFocusManager.current
     TextField(
         value = query,
@@ -260,26 +255,22 @@ private fun SearchField(
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             focusedIndicatorColor = Color.Transparent,
             unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent
         ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-        modifier = modifier,
+        modifier = modifier
     )
 }
 
 /** Ligne discrète : nombre de cartes à gauche, « Trier : … ▾ » à droite (menu déroulant). */
 @Composable
-private fun SortBar(
-    count: Int,
-    selected: CardSort,
-    onSelect: (CardSort) -> Unit,
-) {
+private fun SortBar(count: Int, selected: CardSort, onSelect: (CardSort) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     val resources = LocalResources.current
     Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             resources.getQuantityString(R.plurals.card_count, count, count),
@@ -287,13 +278,13 @@ private fun SortBar(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 4.dp),
+                .padding(start = 4.dp)
         )
         Box {
             TextButton(onClick = { menuOpen = true }) {
                 Text(
                     stringResource(R.string.sort_by, stringResource(selected.label)),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge
                 )
                 Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
             }
@@ -311,7 +302,7 @@ private fun SortBar(
                         onClick = {
                             onSelect(sort)
                             menuOpen = false
-                        },
+                        }
                     )
                 }
             }

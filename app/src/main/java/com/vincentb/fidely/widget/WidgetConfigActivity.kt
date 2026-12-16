@@ -24,7 +24,7 @@ class WidgetConfigActivity : AppCompatActivity() {
 
         val widgetId = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
-            AppWidgetManager.INVALID_APPWIDGET_ID,
+            AppWidgetManager.INVALID_APPWIDGET_ID
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
 
         // Les réglages sont enregistrés au fil de l'eau : même un retour arrière valide l'ajout du widget.

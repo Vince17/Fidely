@@ -15,11 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
-class CardRepository(
-    context: Context,
-    private val dao: CardDao,
-    http: OkHttpClient,
-) {
+class CardRepository(context: Context, private val dao: CardDao, http: OkHttpClient) {
     private val appContext = context.applicationContext
     private val logos = LogoStore(appContext, http)
     val logoSearch = LogoSearch(http, BuildConfig.BRANDFETCH_CLIENT_ID)
@@ -39,19 +35,16 @@ class CardRepository(
      * Crée ou met à jour une carte.
      * @return false si un logo était demandé mais n'a pas pu être récupéré.
      */
-    suspend fun save(
-        existing: LoyaltyCard?,
-        name: String,
-        code: String,
-        format: String,
-        logo: LogoChoice,
-    ): Boolean {
+    suspend fun save(existing: LoyaltyCard?, name: String, code: String, format: String, logo: LogoChoice): Boolean {
         var logoOk = true
         val newLogoFile: String? = when (logo) {
             LogoChoice.None -> null
+
             LogoChoice.Keep -> existing?.logoFile
+
             is LogoChoice.Remote -> logos.saveFromUrl(logo.url)
                 .also { if (it == null) logoOk = false } ?: existing?.logoFile
+
             is LogoChoice.Local -> logos.saveFromUri(logo.uri)
                 .also { if (it == null) logoOk = false } ?: existing?.logoFile
         }
@@ -86,11 +79,17 @@ class CardRepository(
         val inserted = mutableListOf<Pair<Long, String>>()
 
         for (row in rows) {
-            if (row.code in knownCodes) { duplicates++; continue }
+            if (row.code in knownCodes) {
+                duplicates++
+                continue
+            }
             val format = row.format
                 ?.takeIf { BarcodeRenderer.renderExact(row.code, it, 64) != null }
                 ?: BarcodeRenderer.guessFormat(row.code)
-            if (BarcodeRenderer.renderExact(row.code, format, 64) == null) { invalid++; continue }
+            if (BarcodeRenderer.renderExact(row.code, format, 64) == null) {
+                invalid++
+                continue
+            }
 
             val id = dao.insert(LoyaltyCard(name = row.name, code = row.code, format = format))
             knownCodes += row.code
@@ -104,7 +103,10 @@ class CardRepository(
                     val url = runCatching { logoSearch.search(name).firstOrNull()?.imageUrl }.getOrNull() ?: continue
                     val file = logos.saveFromUrl(url) ?: continue
                     val card = dao.getById(id)
-                    if (card == null || card.logoFile != null) { logos.delete(file); continue }
+                    if (card == null || card.logoFile != null) {
+                        logos.delete(file)
+                        continue
+                    }
                     dao.update(card.copy(logoFile = file))
                 }
                 refreshWidget()

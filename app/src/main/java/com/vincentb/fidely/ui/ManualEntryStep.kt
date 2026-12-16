@@ -75,7 +75,7 @@ private val MANUAL_FORMATS = listOf(
     "QR_CODE" to "QR code",
     "DATA_MATRIX" to "Data Matrix",
     "PDF_417" to "PDF417",
-    "AZTEC" to "Aztec",
+    "AZTEC" to "Aztec"
 )
 
 /** Formats qui n'acceptent que des chiffres : clavier numérique. */
@@ -102,7 +102,7 @@ fun ManualEntryStep(
     initialFormat: String?,
     onBack: () -> Unit,
     onConfirm: (code: String, format: String) -> Unit,
-    onScanInstead: () -> Unit,
+    onScanInstead: () -> Unit
 ) {
     var text by rememberSaveable { mutableStateOf(initialCode) }
     var selected by rememberSaveable { mutableStateOf(initialFormat ?: AUTO_FORMAT) }
@@ -131,9 +131,9 @@ fun ManualEntryStep(
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
-                },
+                }
             )
-        },
+        }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -141,11 +141,11 @@ fun ManualEntryStep(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
                 stringResource(R.string.manual_hint),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium
             )
 
             OutlinedTextField(
@@ -164,9 +164,9 @@ fun ManualEntryStep(
                     .focusRequester(focusRequester),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = if (selected in NUMERIC_FORMATS) KeyboardType.Number else KeyboardType.Ascii,
-                    imeAction = ImeAction.Done,
+                    imeAction = ImeAction.Done
                 ),
-                keyboardActions = KeyboardActions(onDone = { confirm() }),
+                keyboardActions = KeyboardActions(onDone = { confirm() })
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -179,7 +179,7 @@ fun ManualEntryStep(
                             } else {
                                 barcodeFormatLabel(selected)
                             },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f)
                         )
                         Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
                     }
@@ -190,7 +190,7 @@ fun ManualEntryStep(
                                 onClick = {
                                     selected = value
                                     menuOpen = false
-                                },
+                                }
                             )
                         }
                     }
@@ -198,7 +198,7 @@ fun ManualEntryStep(
                 Text(
                     stringResource(R.string.format_help),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -206,7 +206,7 @@ fun ManualEntryStep(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(140.dp),
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.Center
             ) {
                 preview?.let { bmp ->
                     Image(
@@ -218,7 +218,7 @@ fun ManualEntryStep(
                             .aspectRatio(bmp.width.toFloat() / bmp.height)
                             .clip(RoundedCornerShape(12.dp))
                             .background(Color.White)
-                            .padding(8.dp),
+                            .padding(8.dp)
                     )
                 }
             }
@@ -226,12 +226,12 @@ fun ManualEntryStep(
             Button(
                 onClick = confirm,
                 enabled = valid,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(R.string.validate)) }
 
             TextButton(
                 onClick = onScanInstead,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
+                modifier = Modifier.align(Alignment.CenterHorizontally)
             ) { Text(stringResource(R.string.scan_instead)) }
         }
     }
