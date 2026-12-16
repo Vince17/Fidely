@@ -23,5 +23,5 @@ data class LoyaltyCard(
     val logoFile: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "0") val useCount: Int = 0,
-    val lastUsedAt: Long? = null,
+    val lastUsedAt: Long? = null
 )

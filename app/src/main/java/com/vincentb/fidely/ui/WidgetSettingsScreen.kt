@@ -68,7 +68,7 @@ private val WIDGET_COLORS: List<Pair<Int, Int>> = listOf(
     0xFFFFF3E0.toInt() to R.string.widget_color_cream, // crème Fidely (fond de l'application)
     0xFFFFCB94.toInt() to R.string.widget_color_apricot, // orange 300 du nuancier
     0xFFC25516.toInt() to R.string.widget_color_terracotta, // orange 700 du nuancier
-    0xFF241E18.toInt() to R.string.widget_color_night, // fond du thème sombre
+    0xFF241E18.toInt() to R.string.widget_color_night // fond du thème sombre
 )
 
 private val WIDGET_COLUMNS = (WIDGET_MIN_COLUMNS..WIDGET_MAX_COLUMNS).toList()
@@ -81,10 +81,7 @@ private val WIDGET_MAX_CARDS = listOf(0, 5, 10, 15, 20)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WidgetSettingsScreen(
-    onDone: () -> Unit,
-    viewModel: SettingsViewModel = viewModel(),
-) {
+fun WidgetSettingsScreen(onDone: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val update = viewModel::update
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
@@ -101,9 +98,9 @@ fun WidgetSettingsScreen(
                     IconButton(onClick = onDone) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
-                },
+                }
             )
-        },
+        }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -111,7 +108,7 @@ fun WidgetSettingsScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(stringResource(R.string.widget_preview), style = MaterialTheme.typography.titleSmall)
             WidgetPreview(
@@ -119,7 +116,7 @@ fun WidgetSettingsScreen(
                 opacity = settings.widgetOpacity,
                 columns = settings.widgetColumns,
                 showNames = settings.widgetShowNames,
-                brandColors = settings.logoBackground,
+                brandColors = settings.logoBackground
             )
 
             // ---------- Couleur du fond
@@ -129,21 +126,21 @@ fun WidgetSettingsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 WIDGET_COLORS.forEach { (color, label) ->
                     WidgetColorSwatch(
                         color = color,
                         label = label,
                         selected = settings.widgetColor == color,
-                        onClick = { update { it.copy(widgetColor = color) } },
+                        onClick = { update { it.copy(widgetColor = color) } }
                     )
                 }
                 WidgetColorSwatch(
                     color = if (isPreset) null else settings.widgetColor,
                     label = R.string.accent_custom_pick,
                     selected = !isPreset,
-                    onClick = { showColorPicker = true },
+                    onClick = { showColorPicker = true }
                 )
             }
 
@@ -152,17 +149,17 @@ fun WidgetSettingsScreen(
                 Text(
                     stringResource(R.string.widget_opacity),
                     style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
                     stringResource(R.string.widget_opacity_value, (settings.widgetOpacity * 100).roundToInt()),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium
                 )
             }
             ValueSlider(
                 value = settings.widgetOpacity,
                 onValueChange = { v -> update { it.copy(widgetOpacity = (v * 20).roundToInt() / 20f) } },
-                valueRange = 0f..1f,
+                valueRange = 0f..1f
             )
 
             // ---------- Cartes par ligne
@@ -173,7 +170,7 @@ fun WidgetSettingsScreen(
                         selected = settings.widgetColumns == value,
                         onClick = { update { it.copy(widgetColumns = value) } },
                         shape = SegmentedButtonDefaults.itemShape(index, WIDGET_COLUMNS.size),
-                        icon = {},
+                        icon = {}
                     ) { Text(value.toString()) }
                 }
             }
@@ -186,7 +183,7 @@ fun WidgetSettingsScreen(
                         selected = settings.widgetMaxCards == value,
                         onClick = { update { it.copy(widgetMaxCards = value) } },
                         shape = SegmentedButtonDefaults.itemShape(index, WIDGET_MAX_CARDS.size),
-                        icon = {},
+                        icon = {}
                     ) { Text(if (value == 0) stringResource(R.string.widget_max_all) else value.toString()) }
                 }
             }
@@ -199,7 +196,7 @@ fun WidgetSettingsScreen(
                         selected = settings.widgetSort == sort,
                         onClick = { update { it.copy(widgetSort = sort) } },
                         shape = SegmentedButtonDefaults.itemShape(index, CardSort.entries.size),
-                        icon = {},
+                        icon = {}
                     ) { Text(stringResource(sort.label), maxLines = 1) }
                 }
             }
@@ -211,27 +208,30 @@ fun WidgetSettingsScreen(
                     .toggleable(
                         value = settings.widgetShowNames,
                         role = Role.Switch,
-                        onValueChange = { v -> update { it.copy(widgetShowNames = v) } },
+                        onValueChange = { v -> update { it.copy(widgetShowNames = v) } }
                     )
                     .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     stringResource(R.string.widget_show_names),
                     style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f)
                 )
                 Switch(checked = settings.widgetShowNames, onCheckedChange = null)
             }
             Text(
                 stringResource(R.string.widget_brand_hint),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Button(onClick = onDone, modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)) {
+            Button(
+                onClick = onDone,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            ) {
                 Text(stringResource(R.string.done))
             }
         }
@@ -244,7 +244,7 @@ fun WidgetSettingsScreen(
             onConfirm = { color ->
                 showColorPicker = false
                 update { it.copy(widgetColor = color) }
-            },
+            }
         )
     }
 }
@@ -260,7 +260,7 @@ private val PREVIEW_CARDS = listOf(
     "Primeur" to 0xFF4D7C0F.toInt(),
     "Ciné" to 0xFF0E7490.toInt(),
     "Opticien" to 0xFF36438F.toInt(),
-    "Pharmacie" to 0xFF155E4D.toInt(),
+    "Pharmacie" to 0xFF155E4D.toInt()
 )
 
 /** Aperçu du widget posé sur un fond d'écran, avec le même dessin de carte que le vrai widget. */
@@ -280,34 +280,36 @@ private fun WidgetPreview(color: Int, opacity: Float, columns: Int, showNames: B
                     )
                 )
             )
-            .padding(16.dp),
+            .padding(16.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color(color).copy(alpha = opacity))
-                .padding(6.dp),
+                .padding(6.dp)
         ) {
             PREVIEW_CARDS.take(columns * 2).chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
                     row.forEach { (name, brand) ->
-                        Box(Modifier
-                            .weight(1f)
-                            .padding(3.dp)) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .padding(3.dp)
+                        ) {
                             WalletCard(
                                 name = name,
                                 brandColor = if (brandColors) brand else null,
                                 showName = showNames,
                                 onClick = null,
-                                compact = true,
+                                compact = true
                             ) { logoModifier ->
                                 Box(logoModifier, contentAlignment = Alignment.Center) {
                                     Text(
                                         initialsOf(name),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Black,
-                                        color = Color(brand),
+                                        color = Color(brand)
                                     )
                                 }
                             }
@@ -320,15 +322,12 @@ private fun WidgetPreview(color: Int, opacity: Float, columns: Int, showNames: B
 }
 
 @Composable
-private fun WidgetColorSwatch(
-    color: Int?,
-    @StringRes label: Int,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
+private fun WidgetColorSwatch(color: Int?, @StringRes label: Int, selected: Boolean, onClick: () -> Unit) {
     val description = stringResource(label)
     val fill = if (color == null) {
-        Brush.sweepGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red))
+        Brush.sweepGradient(
+            listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+        )
     } else {
         Brush.linearGradient(listOf(Color(color), Color(color)))
     }
@@ -342,14 +341,14 @@ private fun WidgetColorSwatch(
             .border(
                 width = if (selected) 3.dp else 1.dp,
                 color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                shape = CircleShape,
+                shape = CircleShape
             )
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics {
                 contentDescription = description
                 this.selected = selected
             },
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.Center
     ) {
         when {
             selected -> Icon(Icons.Filled.Check, contentDescription = null, tint = iconTint)

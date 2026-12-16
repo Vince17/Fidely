@@ -13,7 +13,7 @@ data class LogoCandidate(
     val title: String,
     val subtitle: String?,
     val imageUrl: String,
-    val kind: LogoKind = LogoKind.LOGO,
+    val kind: LogoKind = LogoKind.LOGO
 )
 
 /** Variante Brandfetch : logo complet (souvent horizontal) ou icône carrée. */
@@ -43,10 +43,7 @@ sealed interface LogoChoice {
  * L'image choisie est ensuite téléchargée et stockée par [LogoStore].
  * Nécessite un client ID Brandfetch (gratuit), défini dans local.properties : brandfetch.clientId=…
  */
-class LogoSearch(
-    private val http: OkHttpClient,
-    private val clientId: String,
-) {
+class LogoSearch(private val http: OkHttpClient, private val clientId: String) {
     /** Faux si aucun client ID n'a été configuré : la recherche ne renvoie alors rien. */
     val isConfigured: Boolean get() = clientId.isNotBlank()
 
@@ -96,7 +93,7 @@ class LogoSearch(
     /** L'icône d'abord (quasi toujours disponible), puis le logo complet. */
     private fun candidatesFor(name: String, domain: String) = listOf(
         LogoCandidate(name, domain, imageUrl(domain, "icon"), LogoKind.ICON),
-        LogoCandidate(name, domain, imageUrl(domain, "logo"), LogoKind.LOGO),
+        LogoCandidate(name, domain, imageUrl(domain, "logo"), LogoKind.LOGO)
     )
 
     /**
@@ -106,8 +103,7 @@ class LogoSearch(
     private fun imageUrl(domain: String, type: String): String =
         "$CDN/domain/${Uri.encode(domain)}/w/$SIZE/h/$SIZE/fallback/404/$type.png?c=${Uri.encode(clientId)}"
 
-    private fun domainOf(text: String): String? =
-        DOMAIN_REGEX.matchEntire(text)?.groupValues?.get(1)?.lowercase()
+    private fun domainOf(text: String): String? = DOMAIN_REGEX.matchEntire(text)?.groupValues?.get(1)?.lowercase()
 
     private companion object {
         const val SEARCH_API = "https://api.brandfetch.io/v2/search"

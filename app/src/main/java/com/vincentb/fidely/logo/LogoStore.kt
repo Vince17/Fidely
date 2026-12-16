@@ -18,10 +18,7 @@ import kotlin.math.roundToInt
  * Télécharge, redimensionne et range les logos dans le stockage interne de l'app,
  * pour qu'ils restent disponibles hors-ligne (et pour le widget).
  */
-class LogoStore(
-    private val context: Context,
-    private val http: OkHttpClient,
-) {
+class LogoStore(private val context: Context, private val http: OkHttpClient) {
     /** Télécharge une image depuis une URL. Renvoie le nom du fichier enregistré, ou null en cas d'échec. */
     suspend fun saveFromUrl(url: String): String? = withContext(Dispatchers.IO) {
         val bytes = download(url)
@@ -56,17 +53,15 @@ class LogoStore(
     companion object {
         private const val STORED_MAX_DIMENSION = 512
 
-        private fun dir(context: Context): File =
-            File(context.filesDir, "logos").apply { mkdirs() }
+        private fun dir(context: Context): File = File(context.filesDir, "logos").apply { mkdirs() }
 
         fun file(context: Context, fileName: String): File = File(dir(context), fileName)
 
         /** Version réduite d'un logo (pour le widget, dont la taille mémoire est limitée). */
-        fun loadThumbnail(context: Context, fileName: String, maxDimension: Int): Bitmap? =
-            runCatching {
-                val f = file(context, fileName)
-                if (f.exists()) decodeScaled(f.readBytes(), maxDimension) else null
-            }.getOrNull()
+        fun loadThumbnail(context: Context, fileName: String, maxDimension: Int): Bitmap? = runCatching {
+            val f = file(context, fileName)
+            if (f.exists()) decodeScaled(f.readBytes(), maxDimension) else null
+        }.getOrNull()
 
         private fun decodeScaled(bytes: ByteArray, maxDimension: Int): Bitmap? {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -86,7 +81,7 @@ class LogoStore(
             if (scale >= 1f) return decoded
             return decoded.scale(
                 (decoded.width * scale).roundToInt().coerceAtLeast(1),
-                (decoded.height * scale).roundToInt().coerceAtLeast(1),
+                (decoded.height * scale).roundToInt().coerceAtLeast(1)
             )
         }
     }

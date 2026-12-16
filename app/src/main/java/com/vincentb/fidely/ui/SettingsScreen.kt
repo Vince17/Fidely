@@ -103,9 +103,13 @@ import java.time.LocalDate
 /** Résultat d'un export / import, affiché en bas de l'écran. */
 sealed interface DataMessage {
     data class Exported(val count: Int) : DataMessage
+
     data object ExportFailed : DataMessage
+
     data class Imported(val result: CardRepository.ImportResult) : DataMessage
+
     data object ImportFailed : DataMessage
+
     data object ImportEmpty : DataMessage
 }
 
@@ -113,6 +117,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val cardsApp = app as CardsApp
     private val repository = cardsApp.settings
     val settings = repository.settings
+
     fun update(transform: (AppSettings) -> AppSettings) = repository.update(transform)
 
     private val _busy = MutableStateFlow(false)
@@ -179,16 +184,12 @@ private val COLUMN_CHOICES = listOf(0, 1, 2, 3, 4)
 /** Langues disponibles, chacune écrite dans sa propre langue. "" = langue du système. */
 private val LANGUAGES = listOf(
     "fr" to "Français",
-    "en" to "English",
+    "en" to "English"
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(
-    onBack: () -> Unit,
-    onWidgetSettings: () -> Unit,
-    viewModel: SettingsViewModel = viewModel(),
-) {
+fun SettingsScreen(onBack: () -> Unit, onWidgetSettings: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val update = viewModel::update
@@ -201,7 +202,7 @@ fun SettingsScreen(
     val headers = listOf(
         stringResource(R.string.csv_header_name),
         stringResource(R.string.csv_header_number),
-        stringResource(R.string.csv_header_format),
+        stringResource(R.string.csv_header_format)
     )
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
@@ -216,14 +217,18 @@ fun SettingsScreen(
             val text = when (message) {
                 is DataMessage.Exported ->
                     res.getQuantityString(R.plurals.export_done, message.count, message.count)
+
                 DataMessage.ExportFailed -> res.getString(R.string.export_failed)
+
                 is DataMessage.Imported -> res.getString(
                     R.string.import_done,
                     message.result.imported,
                     message.result.duplicates,
-                    message.result.invalid,
+                    message.result.invalid
                 )
+
                 DataMessage.ImportFailed -> res.getString(R.string.import_failed)
+
                 DataMessage.ImportEmpty -> res.getString(R.string.import_empty)
             }
             snackbar.showSnackbar(text)
@@ -243,16 +248,16 @@ fun SettingsScreen(
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
-                },
+                }
             )
-        },
+        }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
+                .padding(bottom = 24.dp)
         ) {
             // ---------- Apparence
             SectionTitle(stringResource(R.string.section_appearance))
@@ -261,13 +266,13 @@ fun SettingsScreen(
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp)
             ) {
                 ThemeMode.entries.forEachIndexed { index, mode ->
                     SegmentedButton(
                         selected = settings.themeMode == mode,
                         onClick = { update { it.copy(themeMode = mode) } },
-                        shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
+                        shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size)
                     ) { Text(stringResource(mode.label)) }
                 }
             }
@@ -281,7 +286,7 @@ fun SettingsScreen(
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 accents.forEach { accent ->
                     ColorSwatch(
@@ -295,7 +300,7 @@ fun SettingsScreen(
                             } else {
                                 update { it.copy(accent = accent) }
                             }
-                        },
+                        }
                     )
                 }
             }
@@ -304,7 +309,7 @@ fun SettingsScreen(
             currentAccent.scale?.let { scale ->
                 SettingLabel(
                     stringResource(R.string.accent_tone),
-                    supporting = stringResource(R.string.accent_tone_value, TonalScale.STEPS[settings.accentTone]),
+                    supporting = stringResource(R.string.accent_tone_value, TonalScale.STEPS[settings.accentTone])
                 )
                 // Le nuancier complet, du plus clair au plus foncé ; les tons sélectionnables sont en dessous.
                 Row(
@@ -312,7 +317,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .height(12.dp)
-                        .clip(RoundedCornerShape(6.dp)),
+                        .clip(RoundedCornerShape(6.dp))
                 ) {
                     scale.tones.forEach {
                         Box(
@@ -326,7 +331,7 @@ fun SettingsScreen(
                 ToneSlider(
                     scale = scale,
                     tone = settings.accentTone,
-                    onToneChange = { index -> update { it.copy(accentTone = index) } },
+                    onToneChange = { index -> update { it.copy(accentTone = index) } }
                 )
             }
 
@@ -340,7 +345,7 @@ fun SettingsScreen(
                 title = LANGUAGES.firstOrNull { it.first == currentLanguage }?.second
                     ?: stringResource(R.string.language_system),
                 supporting = stringResource(R.string.language_hint),
-                onClick = { showLanguages = true },
+                onClick = { showLanguages = true }
             )
 
             // ---------- Accueil
@@ -351,14 +356,14 @@ fun SettingsScreen(
             SingleChoiceSegmentedButtonRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 16.dp)
             ) {
                 COLUMN_CHOICES.forEachIndexed { index, value ->
                     SegmentedButton(
                         selected = settings.columns == value,
                         onClick = { update { it.copy(columns = value) } },
                         shape = SegmentedButtonDefaults.itemShape(index, COLUMN_CHOICES.size),
-                        icon = {},
+                        icon = {}
                     ) { Text(if (value == 0) stringResource(R.string.columns_auto) else value.toString()) }
                 }
             }
@@ -367,7 +372,7 @@ fun SettingsScreen(
                 title = stringResource(R.string.show_names),
                 supporting = stringResource(R.string.show_names_hint),
                 checked = settings.showCardNames,
-                onChange = { v -> update { it.copy(showCardNames = v) } },
+                onChange = { v -> update { it.copy(showCardNames = v) } }
             )
 
             // ---------- Carte affichée
@@ -378,13 +383,13 @@ fun SettingsScreen(
                 title = stringResource(R.string.brightness),
                 supporting = stringResource(R.string.brightness_hint),
                 checked = settings.maxBrightness,
-                onChange = { v -> update { it.copy(maxBrightness = v) } },
+                onChange = { v -> update { it.copy(maxBrightness = v) } }
             )
             SwitchRow(
                 title = stringResource(R.string.logo_background),
                 supporting = stringResource(R.string.logo_background_hint),
                 checked = settings.logoBackground,
-                onChange = { v -> update { it.copy(logoBackground = v) } },
+                onChange = { v -> update { it.copy(logoBackground = v) } }
             )
 
             // ---------- Widget
@@ -393,23 +398,25 @@ fun SettingsScreen(
             ClickableRow(
                 title = stringResource(R.string.widget_settings_open),
                 supporting = stringResource(R.string.widget_settings_open_hint),
-                onClick = onWidgetSettings,
+                onClick = onWidgetSettings
             )
 
             // ---------- Données
             HorizontalDivider(Modifier.padding(top = 8.dp))
             SectionTitle(stringResource(R.string.section_data))
-            if (busy) LinearProgressIndicator(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-            )
+            if (busy) {
+                LinearProgressIndicator(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                )
+            }
 
             ClickableRow(
                 title = stringResource(R.string.export_csv),
                 supporting = stringResource(R.string.export_csv_hint),
                 enabled = !busy,
-                onClick = { exportLauncher.launch("fidely-${LocalDate.now()}.csv") },
+                onClick = { exportLauncher.launch("fidely-${LocalDate.now()}.csv") }
             )
             ClickableRow(
                 title = stringResource(R.string.import_csv),
@@ -422,10 +429,10 @@ fun SettingsScreen(
                             "text/*",
                             "application/csv",
                             "application/vnd.ms-excel",
-                            "application/octet-stream",
+                            "application/octet-stream"
                         )
                     )
-                },
+                }
             )
         }
     }
@@ -437,7 +444,7 @@ fun SettingsScreen(
             onConfirm = { color ->
                 showColorPicker = false
                 update { it.copy(accent = AccentColor.CUSTOM, customColor = color) }
-            },
+            }
         )
     }
 
@@ -451,7 +458,7 @@ fun SettingsScreen(
                 AppCompatDelegate.setApplicationLocales(
                     if (tag.isEmpty()) LocaleListCompat.getEmptyLocaleList() else LocaleListCompat.forLanguageTags(tag)
                 )
-            },
+            }
         )
     }
 }
@@ -462,7 +469,7 @@ private fun SectionTitle(text: String) {
         text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
     )
 }
 
@@ -474,59 +481,49 @@ private fun SettingLabel(title: String, supporting: String? = null) {
             Text(
                 supporting,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
 }
 
 @Composable
-private fun ClickableRow(
-    title: String,
-    supporting: String,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-) {
+private fun ClickableRow(title: String, supporting: String, onClick: () -> Unit, enabled: Boolean = true) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         Text(
             title,
             style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             supporting,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
 
 @Composable
-private fun SwitchRow(
-    title: String,
-    supporting: String,
-    checked: Boolean,
-    onChange: (Boolean) -> Unit,
-) {
+private fun SwitchRow(title: String, supporting: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(
                 supporting,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Switch(checked = checked, onCheckedChange = null)
@@ -534,16 +531,16 @@ private fun SwitchRow(
 }
 
 @Composable
-private fun ColorSwatch(
-    accent: AccentColor,
-    customColor: Int,
-    tone: Int,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
+private fun ColorSwatch(accent: AccentColor, customColor: Int, tone: Int, selected: Boolean, onClick: () -> Unit) {
     val fill = if (accent == AccentColor.DYNAMIC) {
         Brush.sweepGradient(
-            listOf(FidelyTones.Blue.t700, FidelyTones.Green.t700, FidelyTones.Orange.t700, FidelyTones.Red.t700, FidelyTones.Blue.t700)
+            listOf(
+                FidelyTones.Blue.t700,
+                FidelyTones.Green.t700,
+                FidelyTones.Orange.t700,
+                FidelyTones.Red.t700,
+                FidelyTones.Blue.t700
+            )
         )
     } else {
         val c = accent.swatch(customColor, tone)
@@ -558,14 +555,14 @@ private fun ColorSwatch(
             .border(
                 width = if (selected) 3.dp else 1.dp,
                 color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
-                shape = CircleShape,
+                shape = CircleShape
             )
             .clickable(role = Role.RadioButton, onClick = onClick)
             .semantics {
                 contentDescription = label
                 this.selected = selected
             },
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.Center
     ) {
         when {
             selected -> Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White)
@@ -598,7 +595,7 @@ private fun ToneSlider(scale: TonalScale, tone: Int, onToneChange: (Int) -> Unit
             colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colorScheme.onSurface,
                 activeTickColor = Color.White.copy(alpha = 0.7f),
-                inactiveTickColor = Color.White.copy(alpha = 0.7f),
+                inactiveTickColor = Color.White.copy(alpha = 0.7f)
             ),
             track = { _: SliderState ->
                 Box(
@@ -606,12 +603,12 @@ private fun ToneSlider(scale: TonalScale, tone: Int, onToneChange: (Int) -> Unit
                         .fillMaxWidth()
                         .height(16.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Brush.horizontalGradient(choices)),
+                        .background(Brush.horizontalGradient(choices))
                 )
             },
             modifier = Modifier.semantics {
                 stateDescription = toneLabel
-            },
+            }
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             ACCENT_TONES.forEach { index ->
@@ -620,7 +617,11 @@ private fun ToneSlider(scale: TonalScale, tone: Int, onToneChange: (Int) -> Unit
                     TonalScale.STEPS[index].toString(),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
                 )
             }
         }
@@ -628,11 +629,7 @@ private fun ToneSlider(scale: TonalScale, tone: Int, onToneChange: (Int) -> Unit
 }
 
 @Composable
-private fun LanguageDialog(
-    current: String,
-    onDismiss: () -> Unit,
-    onSelect: (String) -> Unit,
-) {
+private fun LanguageDialog(current: String, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
     val options = listOf("" to stringResource(R.string.language_system)) + LANGUAGES
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -648,7 +645,7 @@ private fun LanguageDialog(
                                 role = Role.RadioButton
                             ) { onSelect(tag) }
                             .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(selected = tag == current, onClick = null)
                         Text(name, modifier = Modifier.padding(start = 12.dp))
@@ -656,17 +653,13 @@ private fun LanguageDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
 
 /** Sélecteur de couleur libre : teinte / saturation / luminosité, ou code hexadécimal. */
 @Composable
-internal fun ColorPickerDialog(
-    initial: Int,
-    onDismiss: () -> Unit,
-    onConfirm: (Int) -> Unit,
-) {
+internal fun ColorPickerDialog(initial: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
     val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(initial, it) } }
     var hue by remember { mutableFloatStateOf(hsv[0]) }
     var saturation by remember { mutableFloatStateOf(hsv[1]) }
@@ -675,7 +668,9 @@ internal fun ColorPickerDialog(
     var hex by remember { mutableStateOf(toHex(initial)) }
 
     fun fromSliders(h: Float = hue, s: Float = saturation, v: Float = value) {
-        hue = h; saturation = s; value = v
+        hue = h
+        saturation = s
+        value = v
         hex = toHex(android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)))
     }
 
@@ -689,7 +684,7 @@ internal fun ColorPickerDialog(
                         .fillMaxWidth()
                         .height(56.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Color(color)),
+                        .background(Color(color))
                 )
                 GradientSlider(
                     label = stringResource(R.string.color_hue),
@@ -698,7 +693,7 @@ internal fun ColorPickerDialog(
                     brush = Brush.horizontalGradient(
                         (0..6).map { Color(android.graphics.Color.HSVToColor(floatArrayOf(it * 60f, 1f, 1f))) }
                     ),
-                    onChange = { fromSliders(h = it) },
+                    onChange = { fromSliders(h = it) }
                 )
                 GradientSlider(
                     label = stringResource(R.string.color_saturation),
@@ -707,10 +702,10 @@ internal fun ColorPickerDialog(
                     brush = Brush.horizontalGradient(
                         listOf(
                             Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0f, value))),
-                            Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, value))),
+                            Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, value)))
                         )
                     ),
-                    onChange = { fromSliders(s = it) },
+                    onChange = { fromSliders(s = it) }
                 )
                 GradientSlider(
                     label = stringResource(R.string.color_brightness),
@@ -719,10 +714,10 @@ internal fun ColorPickerDialog(
                     brush = Brush.horizontalGradient(
                         listOf(
                             Color.Black,
-                            Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, 1f))),
+                            Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, 1f)))
                         )
                     ),
-                    onChange = { fromSliders(v = it) },
+                    onChange = { fromSliders(v = it) }
                 )
                 OutlinedTextField(
                     value = hex,
@@ -731,18 +726,20 @@ internal fun ColorPickerDialog(
                         parseHex(input)?.let { parsed ->
                             val out = FloatArray(3)
                             android.graphics.Color.colorToHSV(parsed, out)
-                            hue = out[0]; saturation = out[1]; value = out[2]
+                            hue = out[0]
+                            saturation = out[1]
+                            value = out[2]
                         }
                     },
                     label = { Text(stringResource(R.string.color_hex)) },
                     isError = parseHex(hex) == null,
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = { TextButton(onClick = { onConfirm(color) }) { Text(stringResource(R.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
 }
 
@@ -752,7 +749,7 @@ private fun GradientSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     brush: Brush,
-    onChange: (Float) -> Unit,
+    onChange: (Float) -> Unit
 ) {
     Column {
         Text(label, style = MaterialTheme.typography.labelMedium)
@@ -762,7 +759,7 @@ private fun GradientSlider(
                 .fillMaxWidth()
                 .height(10.dp)
                 .clip(RoundedCornerShape(5.dp))
-                .background(brush),
+                .background(brush)
         )
         ValueSlider(value = value, onValueChange = onChange, valueRange = range)
     }

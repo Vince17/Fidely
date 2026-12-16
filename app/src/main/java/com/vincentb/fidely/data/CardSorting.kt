@@ -11,7 +11,9 @@ fun comparatorFor(sort: CardSort): Comparator<LoyaltyCard> {
     val byName = Comparator<LoyaltyCard> { a, b -> collator.compare(a.name, b.name) }
     return when (sort) {
         CardSort.ALPHABETICAL -> byName
+
         CardSort.FREQUENT -> compareByDescending<LoyaltyCard> { it.useCount }.then(byName)
+
         // Les cartes jamais ouvertes passent après les autres, des plus récemment ajoutées aux plus anciennes.
         CardSort.RECENT -> compareByDescending<LoyaltyCard> { it.lastUsedAt ?: Long.MIN_VALUE }
             .thenByDescending { it.createdAt }

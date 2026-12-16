@@ -78,10 +78,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddEditScreen(
-    onClose: () -> Unit,
-    viewModel: EditViewModel = viewModel(),
-) {
+fun AddEditScreen(onClose: () -> Unit, viewModel: EditViewModel = viewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -101,9 +98,13 @@ fun AddEditScreen(
 
     // Édition : on attend le chargement de la carte avant d'afficher le formulaire.
     if (state.loading) {
-        Scaffold { Box(Modifier
-            .fillMaxSize()
-            .padding(it)) }
+        Scaffold {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(it)
+            )
+        }
         return
     }
 
@@ -121,7 +122,7 @@ fun AddEditScreen(
             initialFormat = state.previousCode?.let { state.previousFormat },
             onBack = onBackFromCodeStep,
             onConfirm = viewModel::onScanned,
-            onScanInstead = viewModel::startScan,
+            onScanInstead = viewModel::startScan
         )
 
         else -> Scaffold(
@@ -130,26 +131,31 @@ fun AddEditScreen(
                     title = { Text(stringResource(R.string.scan_title)) },
                     navigationIcon = {
                         IconButton(onClick = onBackFromCodeStep) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.back)
+                            )
                         }
-                    },
+                    }
                 )
-            },
+            }
         ) { padding ->
-            Column(Modifier
-                .fillMaxSize()
-                .padding(padding)) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
                 ScannerView(
                     onCode = viewModel::onScanned,
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
                 )
                 OutlinedButton(
                     onClick = viewModel::startManualEntry,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(16.dp)
                 ) { Text(stringResource(R.string.manual_entry_button)) }
             }
         }
@@ -158,11 +164,7 @@ fun AddEditScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FormStep(
-    state: EditUiState,
-    viewModel: EditViewModel,
-    onBack: () -> Unit,
-) {
+private fun FormStep(state: EditUiState, viewModel: EditViewModel, onBack: () -> Unit) {
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
     ) { uri -> if (uri != null) viewModel.selectLogo(LogoChoice.Local(uri)) }
@@ -170,14 +172,16 @@ private fun FormStep(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(if (state.isEditing) R.string.edit_card_title else R.string.new_card_title)) },
+                title = {
+                    Text(stringResource(if (state.isEditing) R.string.edit_card_title else R.string.new_card_title))
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
-                },
+                }
             )
-        },
+        }
     ) { padding ->
         Column(
             modifier = Modifier
@@ -185,13 +189,13 @@ private fun FormStep(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             CodePreview(
                 code = state.code.orEmpty(),
                 format = state.format,
                 onRescan = { viewModel.changeCode(manual = false) },
-                onEnterManually = { viewModel.changeCode(manual = true) },
+                onEnterManually = { viewModel.changeCode(manual = true) }
             )
 
             OutlinedTextField(
@@ -202,9 +206,9 @@ private fun FormStep(
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
-                    imeAction = ImeAction.Done,
+                    imeAction = ImeAction.Done
                 ),
-                keyboardActions = KeyboardActions(onDone = { viewModel.save() }),
+                keyboardActions = KeyboardActions(onDone = { viewModel.save() })
             )
 
             Text(stringResource(R.string.logo_label), style = MaterialTheme.typography.titleMedium)
@@ -217,7 +221,7 @@ private fun FormStep(
                     galleryLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
-                },
+                }
             )
 
             if (BuildConfig.BRANDFETCH_CLIENT_ID.isBlank()) {
@@ -225,31 +229,26 @@ private fun FormStep(
                 Text(
                     stringResource(R.string.logo_search_disabled),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
+                    color = MaterialTheme.colorScheme.error
                 )
             } else if (!state.searching && state.name.trim().length >= 2 && state.candidates.isEmpty()) {
                 Text(
                     stringResource(R.string.logo_not_found),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
 
             Button(
                 onClick = viewModel::save,
                 enabled = state.name.isNotBlank() && !state.saving,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(if (state.saving) R.string.saving else R.string.save)) }
         }
     }
 }
 
 @Composable
-private fun CodePreview(
-    code: String,
-    format: String,
-    onRescan: () -> Unit,
-    onEnterManually: () -> Unit,
-) {
+private fun CodePreview(code: String, format: String, onRescan: () -> Unit, onEnterManually: () -> Unit) {
     val bitmap by produceState<Bitmap?>(initialValue = null, code, format) {
         val rendered = withContext(Dispatchers.Default) { BarcodeRenderer.render(code, format, 512) }
         value = rendered
@@ -257,7 +256,7 @@ private fun CodePreview(
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         bitmap?.let { bmp ->
             Image(
@@ -269,7 +268,7 @@ private fun CodePreview(
                     .aspectRatio(bmp.width.toFloat() / bmp.height)
                     .clip(RoundedCornerShape(12.dp))
                     .background(Color.White)
-                    .padding(8.dp),
+                    .padding(8.dp)
             )
         }
         Text(
@@ -278,12 +277,12 @@ private fun CodePreview(
             fontFamily = FontFamily.Monospace,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
+            textAlign = TextAlign.Center
         )
         Text(
             barcodeFormatLabel(format),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onRescan) { Text(stringResource(R.string.rescan)) }
@@ -293,11 +292,7 @@ private fun CodePreview(
 }
 
 @Composable
-private fun LogoPicker(
-    state: EditUiState,
-    onSelect: (LogoChoice) -> Unit,
-    onPickFromGallery: () -> Unit,
-) {
+private fun LogoPicker(state: EditUiState, onSelect: (LogoChoice) -> Unit, onPickFromGallery: () -> Unit) {
     val context = LocalContext.current
     val local = state.logo as? LogoChoice.Local
 
@@ -306,7 +301,7 @@ private fun LogoPicker(
             LogoOption(
                 selected = state.logo == LogoChoice.None,
                 title = stringResource(R.string.logo_none),
-                onClick = { onSelect(LogoChoice.None) },
+                onClick = { onSelect(LogoChoice.None) }
             ) {
                 Text("Aa", style = MaterialTheme.typography.titleLarge, color = Color.Gray)
             }
@@ -315,7 +310,7 @@ private fun LogoPicker(
             LogoOption(
                 selected = local != null,
                 title = stringResource(R.string.logo_gallery),
-                onClick = onPickFromGallery,
+                onClick = onPickFromGallery
             ) {
                 if (local != null) {
                     AsyncImage(
@@ -324,7 +319,7 @@ private fun LogoPicker(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(8.dp),
+                            .padding(8.dp)
                     )
                 } else {
                     Text("＋", style = MaterialTheme.typography.headlineMedium, color = Color.Gray)
@@ -336,7 +331,7 @@ private fun LogoPicker(
                 LogoOption(
                     selected = state.logo == LogoChoice.Keep,
                     title = stringResource(R.string.logo_current),
-                    onClick = { onSelect(LogoChoice.Keep) },
+                    onClick = { onSelect(LogoChoice.Keep) }
                 ) {
                     AsyncImage(
                         model = LogoStore.file(context, file),
@@ -344,7 +339,7 @@ private fun LogoPicker(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(8.dp),
+                            .padding(8.dp)
                     )
                 }
             }
@@ -355,9 +350,9 @@ private fun LogoPicker(
                 title = candidate.title,
                 subtitle = stringResource(
                     if (candidate.kind == LogoKind.ICON) R.string.logo_kind_icon else R.string.logo_kind_logo,
-                    candidate.subtitle.orEmpty(),
+                    candidate.subtitle.orEmpty()
                 ),
-                onClick = { onSelect(LogoChoice.Remote(candidate.imageUrl)) },
+                onClick = { onSelect(LogoChoice.Remote(candidate.imageUrl)) }
             ) {
                 AsyncImage(
                     model = candidate.imageUrl,
@@ -365,7 +360,7 @@ private fun LogoPicker(
                     contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(8.dp),
+                        .padding(8.dp)
                 )
             }
         }
@@ -378,12 +373,12 @@ private fun LogoOption(
     title: String,
     onClick: () -> Unit,
     subtitle: String? = null,
-    content: @Composable () -> Unit,
+    content: @Composable () -> Unit
 ) {
     val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
     Column(
         modifier = Modifier.width(96.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
@@ -392,14 +387,14 @@ private fun LogoOption(
                 .background(Color.White)
                 .border(if (selected) 3.dp else 1.dp, borderColor, RoundedCornerShape(12.dp))
                 .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
+            contentAlignment = Alignment.Center
         ) { content() }
         Spacer(Modifier.height(4.dp))
         Text(
             title,
             style = MaterialTheme.typography.labelMedium,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            overflow = TextOverflow.Ellipsis
         )
         if (subtitle != null) {
             Text(
@@ -408,7 +403,7 @@ private fun LogoOption(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
+                textAlign = TextAlign.Center
             )
         }
     }
