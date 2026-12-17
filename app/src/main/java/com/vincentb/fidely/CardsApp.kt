@@ -33,7 +33,7 @@ class CardsApp :
             .addInterceptor { chain ->
                 chain.proceed(
                     chain.request().newBuilder()
-                        .header("User-Agent", "Fidely/1.25")
+                        .header("User-Agent", "Fidely/${BuildConfig.VERSION_NAME}")
                         .build()
                 )
             }

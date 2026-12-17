@@ -214,7 +214,6 @@ fun ManualEntryStep(
                         contentDescription = stringResource(R.string.preview_desc),
                         modifier = Modifier
                             .widthIn(max = 240.dp)
-                            .fillMaxWidth()
                             .aspectRatio(bmp.width.toFloat() / bmp.height)
                             .clip(RoundedCornerShape(12.dp))
                             .background(Color.White)
