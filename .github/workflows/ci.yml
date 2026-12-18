@@ -33,16 +33,16 @@ jobs:
       contents: read
       security-events: write   # publication des rapports SARIF dans "Code scanning"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # nécessaire pour comparer avec la branche cible d'une PR
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
-      - uses: gradle/actions/setup-gradle@v5   # valide aussi le gradle-wrapper.jar
+      - uses: gradle/actions/setup-gradle@v6   # valide aussi le gradle-wrapper.jar
 
       - name: Installer ktlint ${{ env.KTLINT_VERSION }}
         run: |
@@ -93,7 +93,7 @@ jobs:
 
       - name: Archiver les rapports
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: rapports-qualite
           path: |
@@ -111,14 +111,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
         with:
           # Le cache n'est écrit que depuis main pour ne pas le polluer avec les PR.
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
@@ -131,7 +131,7 @@ jobs:
 
       - name: Archiver les résultats de tests
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: resultats-tests
           path: app/build/reports/tests/
@@ -139,7 +139,7 @@ jobs:
           retention-days: 14
 
       - name: Archiver l'APK debug
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Fidely-debug-${{ github.sha }}
           path: app/build/outputs/apk/debug/*.apk
@@ -156,8 +156,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/dependency-review-action@v4
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
         with:
           fail-on-severity: high
           deny-licenses: AGPL-3.0-only, AGPL-3.0-or-later, GPL-3.0-only, GPL-3.0-or-later
@@ -173,9 +173,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
-      - uses: gradle/actions/dependency-submission@v5
+      - uses: gradle/actions/dependency-submission@v6
