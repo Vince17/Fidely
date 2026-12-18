@@ -194,8 +194,15 @@ private fun WidgetContent(tiles: List<WidgetTile>, style: WidgetStyle, emptyText
 @Composable
 private fun TileContent(tile: WidgetTile, style: WidgetStyle, height: Dp, width: Dp, context: Context) {
     // L'identifiant de la carte est transmis à l'activité en extra de l'Intent.
+    // CLEAR_TOP + SINGLE_TOP : si l'application est restée en arrière-plan, l'Intent est remis à
+    // l'activité existante (onNewIntent)
     val openCard = Intent(context, MainActivity::class.java)
         .putExtra(MainActivity.EXTRA_CARD_ID, tile.id)
+        .addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+        )
     val cardColor = tile.brandColor?.let { Color(it) } ?: Color(0xFFE6E6EA)
     val onCard = tile.brandColor?.let { Color(CardColors.onColor(it)) } ?: Color(0xFF1C1B1F)
     // Plus la carte est petite, plus le texte et les marges le sont.
