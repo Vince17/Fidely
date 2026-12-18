@@ -108,7 +108,7 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
     // Ouverture directe d'une carte depuis le widget (déclaré après le NavHost : le graphe est alors prêt).
     LaunchedEffect(pendingCardId.value) {
         pendingCardId.value?.let { id ->
-            navController.navigate("detail/$id") { launchSingleTop = true }
+            navController.navigate("detail/$id") { popUpTo("home") }
             pendingCardId.value = null
         }
     }
