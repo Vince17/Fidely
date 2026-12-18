@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import kotlin.time.Duration.Companion.milliseconds
 
 class CardsApp :
     Application(),
@@ -32,7 +33,7 @@ class CardsApp :
             .addInterceptor { chain ->
                 chain.proceed(
                     chain.request().newBuilder()
-                        .header("User-Agent", "Fidely/1.25")
+                        .header("User-Agent", "Fidely/${BuildConfig.VERSION_NAME}")
                         .build()
                 )
             }
@@ -45,7 +46,8 @@ class CardsApp :
 
     val settings: SettingsRepository by lazy { SettingsRepository(this) }
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** Portée liée au processus (travaux courts lancés hors d'un écran, ex. rendu direct du widget). */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @OptIn(FlowPreview::class)
     override fun onCreate() {
@@ -67,7 +69,7 @@ class CardsApp :
                 }
                 .distinctUntilChanged()
                 .drop(1)
-                .debounce(400) // le curseur d'opacité envoie beaucoup de valeurs
+                .debounce(400.milliseconds) // le curseur d'opacité envoie beaucoup de valeurs
                 .collect { runCatching { LoyaltyWidget().updateAll(this@CardsApp) } }
         }
     }
