@@ -1,13 +1,12 @@
 package com.vincentb.fidely.data
 
 import android.content.Context
-import androidx.glance.appwidget.updateAll
 import com.vincentb.fidely.BuildConfig
 import com.vincentb.fidely.barcode.BarcodeRenderer
 import com.vincentb.fidely.logo.LogoChoice
 import com.vincentb.fidely.logo.LogoSearch
 import com.vincentb.fidely.logo.LogoStore
-import com.vincentb.fidely.widget.LoyaltyWidget
+import com.vincentb.fidely.widget.WidgetRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -122,6 +121,6 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
     }
 
     private suspend fun refreshWidget() {
-        runCatching { LoyaltyWidget().updateAll(appContext) }
+        WidgetRenderer.refreshAll(appContext)
     }
 }
