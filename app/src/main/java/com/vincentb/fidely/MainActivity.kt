@@ -7,6 +7,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +19,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -74,7 +80,18 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
     val navController = rememberNavController()
     val cardIdArg = listOf(navArgument("cardId") { type = NavType.LongType })
 
-    NavHost(navController = navController, startDestination = "home") {
+    NavHost(
+        navController = navController,
+        startDestination = "home",
+        // Fondu habituel, sauf pour une carte ouverte depuis le widget : elle s'affiche d'emblée,
+        // sans laisser apparaître la carte précédente en fondu.
+        enterTransition = {
+            if (targetState.openedFromWidget()) EnterTransition.None else fadeIn(tween(NAV_FADE_MS))
+        },
+        exitTransition = {
+            if (targetState.openedFromWidget()) ExitTransition.None else fadeOut(tween(NAV_FADE_MS))
+        }
+    ) {
         composable("home") {
             HomeScreen(
                 onAdd = { navController.navigate("add") },
@@ -97,7 +114,13 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
         composable("edit/{cardId}", arguments = cardIdArg) {
             AddEditScreen(onClose = { navController.popBackStack() })
         }
-        composable("detail/{cardId}", arguments = cardIdArg) {
+        composable(
+            "detail/{cardId}?$ARG_FROM_WIDGET={$ARG_FROM_WIDGET}",
+            arguments = cardIdArg + navArgument(ARG_FROM_WIDGET) {
+                type = NavType.BoolType
+                defaultValue = false
+            }
+        ) {
             DetailScreen(
                 onBack = { navController.popBackStack() },
                 onEdit = { id -> navController.navigate("edit/$id") }
@@ -108,8 +131,15 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
     // Ouverture directe d'une carte depuis le widget (déclaré après le NavHost : le graphe est alors prêt).
     LaunchedEffect(pendingCardId.value) {
         pendingCardId.value?.let { id ->
-            navController.navigate("detail/$id") { popUpTo("home") }
+            navController.navigate("detail/$id?$ARG_FROM_WIDGET=true") { popUpTo("home") }
             pendingCardId.value = null
         }
     }
 }
+
+/** Durée du fondu entre écrans (valeur par défaut de navigation-compose). */
+private const val NAV_FADE_MS = 700
+
+private const val ARG_FROM_WIDGET = "fromWidget"
+
+private fun NavBackStackEntry.openedFromWidget(): Boolean = arguments?.getBoolean(ARG_FROM_WIDGET) == true
