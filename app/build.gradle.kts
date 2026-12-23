@@ -135,7 +135,7 @@ dependencies {
     implementation("com.google.zxing:core:3.5.4")
 
     // Réseau (recherche de logos) et chargement d'images
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
     // Couleur dominante des logos (fond de l'écran d'une carte)
     implementation("androidx.palette:palette-ktx:1.1.0")
