@@ -1,13 +1,12 @@
 package com.vincentb.fidely
 
 import android.app.Application
-import androidx.glance.appwidget.updateAll
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import com.vincentb.fidely.data.AppDatabase
 import com.vincentb.fidely.data.CardRepository
 import com.vincentb.fidely.settings.SettingsRepository
-import com.vincentb.fidely.widget.LoyaltyWidget
+import com.vincentb.fidely.widget.WidgetRenderer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -70,7 +69,7 @@ class CardsApp :
                 .distinctUntilChanged()
                 .drop(1)
                 .debounce(400.milliseconds) // le curseur d'opacité envoie beaucoup de valeurs
-                .collect { runCatching { LoyaltyWidget().updateAll(this@CardsApp) } }
+                .collect { WidgetRenderer.refreshAll(this@CardsApp) }
         }
     }
 
