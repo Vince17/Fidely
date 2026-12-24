@@ -82,7 +82,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vincentb.fidely.CardsApp
 import com.vincentb.fidely.R
 import com.vincentb.fidely.data.CardRepository
-import com.vincentb.fidely.data.CardsCsv
 import com.vincentb.fidely.settings.ACCENT_TONES
 import com.vincentb.fidely.settings.AccentColor
 import com.vincentb.fidely.settings.AppSettings
@@ -95,9 +94,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.nio.ByteBuffer
-import java.nio.charset.Charset
-import java.nio.charset.CodingErrorAction
 import java.time.LocalDate
 
 /** Résultat d'un export / import, affiché en bas de l'écran. */
@@ -140,29 +136,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun import(uri: Uri) = runBusy {
-        val rows = runCatching {
-            withContext(Dispatchers.IO) {
-                val bytes = getApplication<Application>().contentResolver.openInputStream(uri)
-                    ?.use { it.readBytes() } ?: error("Flux indisponible")
-                CardsCsv.read(decode(bytes))
-            }
-        }.getOrNull()
-        val message = when {
-            rows == null -> DataMessage.ImportFailed
-            rows.isEmpty() -> DataMessage.ImportEmpty
-            else -> DataMessage.Imported(cardsApp.repository.importCsv(rows))
-        }
-        _messages.send(message)
-    }
-
-    /** UTF-8 si le fichier en est, sinon Windows-1252 (fichier réenregistré par Excel « CSV point-virgule »). */
-    private fun decode(bytes: ByteArray): String = try {
-        Charsets.UTF_8.newDecoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .decode(ByteBuffer.wrap(bytes))
-            .toString()
-    } catch (e: CharacterCodingException) {
-        String(bytes, Charset.forName("windows-1252"))
+        _messages.send(importCsv(cardsApp, uri))
     }
 
     private fun runBusy(block: suspend () -> Unit) {
@@ -213,25 +187,7 @@ fun SettingsScreen(onBack: () -> Unit, onWidgetSettings: () -> Unit, viewModel: 
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { message ->
-            val res = resources
-            val text = when (message) {
-                is DataMessage.Exported ->
-                    res.getQuantityString(R.plurals.export_done, message.count, message.count)
-
-                DataMessage.ExportFailed -> res.getString(R.string.export_failed)
-
-                is DataMessage.Imported -> res.getString(
-                    R.string.import_done,
-                    message.result.imported,
-                    message.result.duplicates,
-                    message.result.invalid
-                )
-
-                DataMessage.ImportFailed -> res.getString(R.string.import_failed)
-
-                DataMessage.ImportEmpty -> res.getString(R.string.import_empty)
-            }
-            snackbar.showSnackbar(text)
+            snackbar.showSnackbar(message.text(resources))
         }
     }
 
@@ -423,15 +379,7 @@ fun SettingsScreen(onBack: () -> Unit, onWidgetSettings: () -> Unit, viewModel: 
                 supporting = stringResource(R.string.import_csv_hint),
                 enabled = !busy,
                 onClick = {
-                    // Selon l'appli d'origine, un CSV peut être déclaré en texte, en CSV ou en binaire.
-                    importLauncher.launch(
-                        arrayOf(
-                            "text/*",
-                            "application/csv",
-                            "application/vnd.ms-excel",
-                            "application/octet-stream"
-                        )
-                    )
+                    importLauncher.launch(CSV_IMPORT_MIME_TYPES)
                 }
             )
         }

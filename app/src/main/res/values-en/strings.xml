@@ -14,7 +14,8 @@
     <!-- Home -->
     <string name="settings">Settings</string>
     <string name="add_card">Add a card</string>
-    <string name="home_empty">No cards yet.\nTap “Add a card” to scan your first one.</string>
+    <string name="home_empty_title">No cards</string>
+    <string name="home_import">Import a CSV file</string>
     <string name="home_no_match">No card matches “%1$s”.</string>
     <string name="search_placeholder">Search cards</string>
     <string name="search_clear">Clear search</string>
