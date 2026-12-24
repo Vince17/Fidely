@@ -14,7 +14,8 @@
     <!-- Accueil -->
     <string name="settings">Paramètres</string>
     <string name="add_card">Ajouter une carte</string>
-    <string name="home_empty">Aucune carte pour l\'instant.\nAppuyez sur « Ajouter une carte » pour scanner la première.</string>
+    <string name="home_empty_title">Aucune carte</string>
+    <string name="home_import">Importer un fichier CSV</string>
     <string name="home_no_match">Aucune carte ne correspond à « %1$s ».</string>
     <string name="search_placeholder">Rechercher une carte</string>
     <string name="search_clear">Effacer la recherche</string>
