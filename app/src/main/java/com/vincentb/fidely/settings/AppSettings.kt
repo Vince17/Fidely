@@ -1,6 +1,7 @@
 package com.vincentb.fidely.settings
 
 import android.content.Context
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import com.vincentb.fidely.R
@@ -27,10 +28,10 @@ enum class AccentColor(@StringRes val label: Int) {
     CUSTOM(R.string.accent_custom)
 }
 
-enum class CardSort(@StringRes val label: Int) {
-    FREQUENT(R.string.sort_frequent),
-    ALPHABETICAL(R.string.sort_alphabetical),
-    RECENT(R.string.sort_recent)
+enum class CardSort(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    ALPHABETICAL(R.string.sort_alphabetical, R.drawable.ic_sort_alphabetical),
+    FREQUENT(R.string.sort_frequent, R.drawable.ic_sort_frequent),
+    RECENT(R.string.sort_recent, R.drawable.ic_sort_recent)
 }
 
 data class AppSettings(

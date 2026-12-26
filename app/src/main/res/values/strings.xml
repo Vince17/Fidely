@@ -27,6 +27,7 @@
     <string name="sort_frequent">Fréquentes</string>
     <string name="sort_alphabetical">A à Z</string>
     <string name="sort_recent">Récentes</string>
+    <string name="sort_selected">Tri actif</string>
 
     <!-- Scan / saisie -->
     <string name="scan_title">Scanner une carte</string>

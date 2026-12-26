@@ -25,7 +25,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
@@ -45,7 +44,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -360,7 +358,7 @@ private fun SearchField(query: String, onQueryChange: (String) -> Unit, modifier
     )
 }
 
-/** Ligne discrète : nombre de cartes à gauche, « Trier : … ▾ » à droite (menu déroulant). */
+/** Ligne discrète : nombre de cartes à gauche, icône de tri à droite (menu déroulant). */
 @Composable
 private fun SortBar(count: Int, selected: CardSort, onSelect: (CardSort) -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -378,23 +376,22 @@ private fun SortBar(count: Int, selected: CardSort, onSelect: (CardSort) -> Unit
                 .padding(start = 4.dp)
         )
         Box {
-            TextButton(onClick = { menuOpen = true }) {
-                Text(
-                    stringResource(R.string.sort_by, stringResource(selected.label)),
-                    style = MaterialTheme.typography.labelLarge
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(
+                    painterResource(R.drawable.ic_sort),
+                    contentDescription = stringResource(R.string.sort_by, stringResource(selected.label)),
+                    tint = MaterialTheme.colorScheme.primary
                 )
-                Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 CardSort.entries.forEach { sort ->
                     DropdownMenuItem(
                         text = { Text(stringResource(sort.label)) },
-                        leadingIcon = {
-                            if (sort == selected) {
-                                Icon(Icons.Default.Check, contentDescription = null)
-                            } else {
-                                Box(Modifier.size(24.dp))
-                            }
+                        leadingIcon = { Icon(painterResource(sort.icon), contentDescription = null) },
+                        trailingIcon = if (sort == selected) {
+                            { Icon(Icons.Default.Check, contentDescription = stringResource(R.string.sort_selected)) }
+                        } else {
+                            null
                         },
                         onClick = {
                             onSelect(sort)
