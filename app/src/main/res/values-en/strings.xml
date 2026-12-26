@@ -27,6 +27,7 @@
     <string name="sort_frequent">Most used</string>
     <string name="sort_alphabetical">A to Z</string>
     <string name="sort_recent">Recent</string>
+    <string name="sort_selected">Current sort</string>
 
     <!-- Scan / entry -->
     <string name="scan_title">Scan a card</string>

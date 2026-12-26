@@ -11,3 +11,7 @@
 /app/release/
 *.jks
 *.keystore
+
+# Guides pour agents : non versionnés pour le moment
+/AGENT.md
+/CLAUDE.md
