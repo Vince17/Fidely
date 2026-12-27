@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -269,14 +270,35 @@ fun HomeScreen(
             }
 
             items(state.cards, key = { it.id }) { card ->
-                WalletCard(
-                    name = card.name,
-                    brandColor = rememberBrandColor(card, settings.logoBackground),
-                    showName = settings.showCardNames,
-                    onClick = { onOpen(card.id) },
-                    modifier = Modifier.animateItem()
-                ) { logoModifier -> LogoImage(card, logoModifier) }
+                HomeCard(card, settings, onOpen = { onOpen(card.id) }, modifier = Modifier.animateItem())
             }
+        }
+    }
+}
+
+/** Carte de l'accueil : un appui l'ouvre, un appui long propose de copier son numéro. */
+@Composable
+private fun HomeCard(card: LoyaltyCard, settings: AppSettings, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var menuOpen by remember { mutableStateOf(false) }
+    Box(modifier) {
+        WalletCard(
+            name = card.name,
+            brandColor = rememberBrandColor(card, settings.logoBackground),
+            showName = settings.showCardNames,
+            onClick = onOpen,
+            onLongClick = { menuOpen = true },
+            onLongClickLabel = stringResource(R.string.card_options)
+        ) { logoModifier -> LogoImage(card, logoModifier) }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.copy_number)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_copy), contentDescription = null) },
+                onClick = {
+                    copyCardCode(context, card.code)
+                    menuOpen = false
+                }
+            )
         }
     }
 }
