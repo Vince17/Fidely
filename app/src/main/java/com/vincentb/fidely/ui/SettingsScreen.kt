@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -73,12 +74,14 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.vincentb.fidely.BuildConfig
 import com.vincentb.fidely.CardsApp
 import com.vincentb.fidely.R
 import com.vincentb.fidely.data.CardRepository
@@ -163,7 +166,12 @@ private val LANGUAGES = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onWidgetSettings: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onWidgetSettings: () -> Unit,
+    onAbout: () -> Unit,
+    viewModel: SettingsViewModel = viewModel()
+) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val update = viewModel::update
@@ -360,6 +368,7 @@ fun SettingsScreen(onBack: () -> Unit, onWidgetSettings: () -> Unit, viewModel: 
             ClickableRow(
                 title = stringResource(R.string.widget_settings_open),
                 supporting = stringResource(R.string.widget_settings_open_hint),
+                opensPage = true,
                 onClick = onWidgetSettings
             )
 
@@ -387,6 +396,26 @@ fun SettingsScreen(onBack: () -> Unit, onWidgetSettings: () -> Unit, viewModel: 
                 onClick = {
                     importLauncher.launch(CSV_IMPORT_MIME_TYPES)
                 }
+            )
+
+            // ---------- À propos
+            HorizontalDivider(Modifier.padding(top = 8.dp))
+            SectionTitle(stringResource(R.string.about))
+            ClickableRow(
+                title = stringResource(R.string.about_app),
+                supporting = stringResource(R.string.about_app_hint),
+                opensPage = true,
+                onClick = onAbout
+            )
+
+            Text(
+                stringResource(R.string.version, BuildConfig.VERSION_NAME),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 24.dp)
             )
         }
     }
@@ -441,24 +470,42 @@ private fun SettingLabel(title: String, supporting: String? = null) {
     }
 }
 
+/** Ligne cliquable ; [opensPage] ajoute une flèche pour montrer qu'elle mène à une autre page. */
 @Composable
-private fun ClickableRow(title: String, supporting: String, onClick: () -> Unit, enabled: Boolean = true) {
-    Column(
+private fun ClickableRow(
+    title: String,
+    supporting: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    opensPage: Boolean = false
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            supporting,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                supporting,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (opensPage) {
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 

@@ -1,5 +1,7 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.ByteArrayOutputStream
 import java.util.Properties
+import javax.inject.Inject
 
 plugins {
     id("com.android.application")
@@ -49,8 +51,8 @@ android {
         applicationId = "com.vincentb.fidely"
         minSdk = 26
         targetSdk = 35
-        versionCode = 130
-        versionName = "1.30"
+        versionCode = 200
+        versionName = "2.00"
         buildConfigField("String", "BRANDFETCH_CLIENT_ID", "\"$brandfetchClientId\"")
     }
 
@@ -103,6 +105,116 @@ kotlin {
     }
 }
 
+/**
+ * Écrit les nouveautés affichées dans l'application (`R.raw.changelog`) à partir de l'historique Git :
+ *  - une version par tag `vX.YY`, plus la version en cours pour les commits qui suivent le dernier tag ;
+ *  - une ligne par commit `Feat:`, `Fix:` ou `Color:` (titre seul) ; les autres préfixes sont ignorés ;
+ *  - en anglais, la ligne `EN: …` du message de commit si elle existe, sinon le titre en français.
+ */
+abstract class GenerateChangelog : DefaultTask() {
+    @get:Input
+    abstract val currentVersion: Property<String>
+
+    /** Tag de départ, non affiché : les messages antérieurs n'ont pas été écrits pour les utilisateurs. */
+    @get:Input
+    abstract val baseTag: Property<String>
+
+    @get:Internal
+    abstract val repository: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val execOperations: ExecOperations
+
+    private class Change(val french: String, val english: String)
+
+    @TaskAction
+    fun generate() {
+        val releases = readReleases()
+        if (releases.isEmpty()) {
+            logger.warn("Nouveautés vides : historique ou tags Git absents (dépôt cloné sans fetch-depth: 0 ?).")
+        }
+        write("raw", releases) { it.french }
+        write("raw-en", releases) { it.english }
+    }
+
+    private fun readReleases(): Map<String, List<Change>> {
+        val base = baseTag.get()
+        val tags = git("tag", "--merged", "HEAD", "--list", "v*", "--sort=-v:refname").lines().map { it.trim() }
+        if (base !in tags) return emptyMap()
+        val shown = tags.takeWhile { it != base }
+        val releases = linkedMapOf<String, List<Change>>()
+        (listOf("HEAD") + shown).zip(shown + base) { end, start ->
+            val version = if (end == "HEAD") currentVersion.get() else end.removePrefix("v")
+            val messages = git("log", "--no-merges", "--format=%B%x1e", "$start..$end").split('\u001e')
+            val changes = messages.mapNotNull(::parse)
+            if (changes.isNotEmpty()) releases[version] = releases[version].orEmpty() + changes
+        }
+        return releases
+    }
+
+    private fun parse(message: String): Change? {
+        val lines = message.trim().lines()
+        val (type, title) = TITLE.matchEntire(lines.first())?.destructured ?: return null
+        if (INTERNAL.containsMatchIn(title)) return null
+        val english = lines.firstNotNullOfOrNull { ENGLISH.matchEntire(it)?.groupValues?.get(1) }
+        // Un titre de Fix décrit souvent le bug : sans cette mention, il se lirait comme un défaut présent.
+        if (type == "Fix") {
+            return Change("Correction : ${sentence(title, false)}", "Fixed: ${sentence(english ?: title, false)}")
+        }
+        return Change(sentence(title), sentence(english ?: title))
+    }
+
+    /** Majuscule au début (sauf si [capitalize] est faux), point à la fin, sans le numéro d'issue. */
+    private fun sentence(text: String, capitalize: Boolean = true): String {
+        val clean = text.replace(ISSUE, "").trim().replaceFirstChar { if (capitalize) it.uppercase() else "$it" }
+        return if (clean.last() in ".!?…") clean else "$clean."
+    }
+
+    private fun write(folder: String, releases: Map<String, List<Change>>, text: (Change) -> String) {
+        val content = releases.entries.joinToString("") { (version, changes) ->
+            "# $version\n" + changes.joinToString("") { "- ${text(it)}\n" }
+        }
+        outputDir.file("$folder/changelog.txt").get().asFile.apply { parentFile.mkdirs() }.writeText(content)
+    }
+
+    /** Sortie de la commande Git, vide en cas d'échec (Git absent, archive sans historique…). */
+    private fun git(vararg args: String): String = runCatching {
+        val out = ByteArrayOutputStream()
+        val result = execOperations.exec {
+            workingDir(repository)
+            commandLine(listOf("git", "-c", "i18n.logOutputEncoding=UTF-8") + args)
+            standardOutput = out
+            errorOutput = ByteArrayOutputStream()
+            isIgnoreExitValue = true
+        }
+        if (result.exitValue == 0) out.toString(Charsets.UTF_8) else ""
+    }.getOrDefault("")
+
+    private companion object {
+        val TITLE = Regex("""\s*(Feat|Fix|Color)\s*:\s*(\S.*)""")
+        val ENGLISH = Regex("""\s*EN\s*:\s*(\S.*)""")
+        val INTERNAL = Regex("""\b(?:kt)?lint\b""", RegexOption.IGNORE_CASE)
+        val ISSUE = Regex("""\s*\(#\d+\)""")
+    }
+}
+
+val generateChangelog = tasks.register<GenerateChangelog>("generateChangelog") {
+    currentVersion = android.defaultConfig.versionName.orEmpty()
+    baseTag = "v1.26"
+    repository = rootProject.layout.projectDirectory
+    // Dépend de l'historique Git, que Gradle ne suit pas : relancée à chaque build (c'est instantané).
+    outputs.upToDateWhen { false }
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addGeneratedSourceDirectory(generateChangelog, GenerateChangelog::outputDir)
+    }
+}
+
 dependencies {
     // AndroidX de base
     implementation("androidx.core:core-ktx:1.19.1")
@@ -124,14 +236,13 @@ dependencies {
     implementation("androidx.room:room-ktx:2.8.5")
     ksp("androidx.room:room-compiler:2.8.5")
 
-    // Scan (caméra + détection de codes)
+    // Scan : caméra (la détection des codes est faite par ZXing, plus bas)
     implementation("androidx.camera:camera-core:1.7.0")
     implementation("androidx.camera:camera-camera2:1.7.0")
     implementation("androidx.camera:camera-lifecycle:1.7.0")
     implementation("androidx.camera:camera-view:1.7.0")
-    implementation("com.google.mlkit:barcode-scanning:17.3.0")
 
-    // Génération des QR codes / codes-barres à l'écran
+    // Lecture (scan) et génération des QR codes / codes-barres
     implementation("com.google.zxing:core:3.5.4")
 
     // Réseau (recherche de logos) et chargement d'images

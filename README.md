@@ -24,24 +24,6 @@ Il est proposé en 4×3 cases par défaut et redimensionnable. Le nombre de colo
 dans `widget/LoyaltyWidget.kt`) ; le nombre de lignes visibles dépend de la hauteur donnée au widget (3 lignes à
 partir d'environ 3 cases de haut). Les tuiles font 66 dp de haut (`TileContent`).
 
-## À personnaliser
-
-- **Client ID Brandfetch** (obligatoire pour la recherche de logos, gratuit) : créez-le sur
-  <https://developers.brandfetch.com>, puis ajoutez dans `local.properties` (fichier non versionné) :
-  `brandfetch.clientId=VOTRE_CLIENT_ID`, et relancez une synchronisation Gradle. Sans client ID, l'app fonctionne
-  mais propose uniquement la galerie pour les logos. En intégration continue : variable d'environnement
-  `BRANDFETCH_CLIENT_ID`.
-- `app/build.gradle.kts` : `applicationId` (`com.vincentb.fidely`) si vous voulez publier l'app.
-
-## Limites connues
-
-- Les conditions d'utilisation de Brandfetch demandent d'afficher les logos directement depuis leur CDN plutôt que de
-  les stocker ; l'app les télécharge quand même pour fonctionner hors-ligne et dans le widget (choix assumé, usage
-  personnel). Offre gratuite : 500 000 requêtes/mois, 200 requêtes / 5 min par adresse IP.
-- Les petits commerces locaux sont parfois absents de Brandfetch : utilisez alors la galerie.
-- L'export CSV (Paramètres → Données) ne contient pas les logos : ils sont recherchés à nouveau lors de l'import.
-- Les codes-barres 1D sont redessinés à partir de leur contenu : la lecture en caisse dépend du scanner du magasin.
-
 ## Structure
 
 ```
@@ -51,7 +33,22 @@ app/src/main/java/com/vincentb/fidely/
   data/                  entité Room, DAO, dépôt (met aussi à jour le widget)
   logo/                  LogoSearch (Brandfetch), LogoStore (téléchargement/stockage), LogoColors (couleur dominante)
   barcode/               BarcodeRenderer (ZXing : redessine le QR code / code-barres)
-  scan/                  ScannerView (CameraX + ML Kit)
-  ui/                    écrans Compose (Home, AddEdit, Detail) et thème
+  scan/                  ScannerView (CameraX), BarcodeDecoder (ZXing)
+  ui/                    écrans Compose (Home, AddEdit, Detail, Settings, About) et thème
   widget/                widget Glance (mosaïque 5 colonnes)
 ```
+
+## Licence
+
+Copyright (C) 2026 Vincent B
+
+Fidely est un logiciel libre : vous pouvez le redistribuer et/ou le modifier selon les termes de la
+licence publique
+générale GNU (GPL) version 3, publiée par la Free Software Foundation. Il est distribué dans
+l'espoir d'être utile,
+mais **sans aucune garantie**. Le texte complet est dans le fichier [LICENSE](LICENSE).
+
+Les bibliothèques utilisées (licences Apache 2.0 et MIT) sont listées dans l'application :
+Paramètres → À propos de
+Fidely → Licences open source. Les logos des enseignes appartiennent à leurs propriétaires
+respectifs.

@@ -148,6 +148,25 @@
     <string name="csv_header_number">Number</string>
     <string name="csv_header_format">Format</string>
 
+    <!-- À propos -->
+    <string name="about">About</string>
+    <string name="about_app">About Fidely</string>
+    <string name="about_app_hint">What\'s new, source code and licenses</string>
+    <string name="version">Version %1$s</string>
+    <string name="whats_new">What\'s new</string>
+    <string name="whats_new_hint">What changed, version by version</string>
+    <string name="all_releases">All versions</string>
+    <string name="on_github">On GitHub</string>
+    <string name="source_code">Source code</string>
+    <string name="app_license">Fidely license</string>
+    <string name="open_source_licenses">Open source licenses</string>
+    <string name="open_source_licenses_hint">Libraries used by Fidely</string>
+    <string name="online_services">Online service</string>
+    <string name="brandfetch_hint">Logo search. Logos belong to their respective brands.</string>
+    <string name="opens_browser">Opens the browser</string>
+    <string name="no_browser">No app can open this link.</string>
+    <string name="copyright">© 2026 Vincent B\nFidely is free software, distributed without any warranty.</string>
+
     <!-- Widget -->
     <string name="section_widget">Widget</string>
     <string name="widget_settings_title">Widget settings</string>
