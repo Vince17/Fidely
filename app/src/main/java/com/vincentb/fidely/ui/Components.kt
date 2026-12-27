@@ -1,7 +1,13 @@
 package com.vincentb.fidely.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -78,6 +84,15 @@ fun LogoImage(card: LoyaltyCard, modifier: Modifier = Modifier) {
     }
 }
 
+/** Copie le numéro de la carte dans le presse-papiers. */
+fun copyCardCode(context: Context, code: String) {
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
+    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.card_number), code))
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        Toast.makeText(context, R.string.number_copied, Toast.LENGTH_SHORT).show()
+    }
+}
+
 fun initialsOf(name: String): String = name.split(' ', '-', '\'')
     .filter { it.isNotBlank() }
     .take(2)
@@ -119,6 +134,8 @@ fun WalletCard(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     logo: @Composable (Modifier) -> Unit
 ) {
     val containerColor = brandColor?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceContainerHigh
@@ -165,7 +182,11 @@ fun WalletCard(
         .fillMaxWidth()
         .aspectRatio(CARD_ASPECT_RATIO)
     if (onClick != null) {
-        Card(onClick = onClick, shape = shape, colors = colors, modifier = cardModifier) { content() }
+        // Card(onClick) ne gère pas l'appui long : le clic est posé sur le modifier, découpé à la forme de la carte.
+        val clickable = Modifier
+            .clip(shape)
+            .combinedClickable(onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
+        Card(shape = shape, colors = colors, modifier = cardModifier.then(clickable)) { content() }
     } else {
         Card(shape = shape, colors = colors, modifier = cardModifier) { content() }
     }

@@ -78,6 +78,10 @@
     <string name="card_code_desc">Code de la carte %1$s</string>
     <string name="fullscreen_hint">Touchez le code ou tournez le téléphone pour l\'afficher en plein écran.</string>
     <string name="fullscreen_hint_tap">Touchez le code pour l\'afficher en plein écran.</string>
+    <string name="card_number">Numéro de carte</string>
+    <string name="copy_number">Copier le numéro</string>
+    <string name="number_copied">Numéro copié</string>
+    <string name="card_options">Options de la carte</string>
     <string name="info_added">Ajoutée le</string>
     <string name="info_uses">Consultations</string>
     <plurals name="info_uses_count">

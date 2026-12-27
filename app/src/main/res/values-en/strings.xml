@@ -78,6 +78,10 @@
     <string name="card_code_desc">Code of the %1$s card</string>
     <string name="fullscreen_hint">Tap the code or turn your phone sideways to show it full screen.</string>
     <string name="fullscreen_hint_tap">Tap the code to show it full screen.</string>
+    <string name="card_number">Card number</string>
+    <string name="copy_number">Copy number</string>
+    <string name="number_copied">Number copied</string>
+    <string name="card_options">Card options</string>
     <string name="info_added">Added on</string>
     <string name="info_uses">Views</string>
     <plurals name="info_uses_count">
