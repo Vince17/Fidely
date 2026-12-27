@@ -2,13 +2,15 @@ package com.vincentb.fidely.scan
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
@@ -40,11 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
 import com.vincentb.fidely.R
+import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -91,7 +90,7 @@ fun ScannerView(onCode: (code: String, format: String) -> Unit, modifier: Modifi
     }
 
     val analysisExecutor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
-    val analyzer = remember { BarcodeAnalyzer(onCode) }
+    val analyzer = remember { BarcodeAnalyzer(ContextCompat.getMainExecutor(context), onCode) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
     DisposableEffect(Unit) {
@@ -116,7 +115,17 @@ fun ScannerView(onCode: (code: String, format: String) -> Unit, modifier: Modifi
                     val preview = Preview.Builder().build().also {
                         it.setSurfaceProvider(previewView.surfaceProvider)
                     }
+                    // 640 × 480 par défaut : trop peu pour que ZXing lise un code-barres dense.
+                    val resolution = ResolutionSelector.Builder()
+                        .setResolutionStrategy(
+                            ResolutionStrategy(
+                                Size(1280, 720),
+                                ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                            )
+                        )
+                        .build()
                     val analysis = ImageAnalysis.Builder()
+                        .setResolutionSelector(resolution)
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build()
                         .also { it.setAnalyzer(analysisExecutor, analyzer) }
@@ -155,53 +164,41 @@ fun ScannerView(onCode: (code: String, format: String) -> Unit, modifier: Modifi
     }
 }
 
-private class BarcodeAnalyzer(private val onResult: (code: String, format: String) -> Unit) : ImageAnalysis.Analyzer {
+/** Cherche un code dans chaque image de la caméra ; [onResult] est appelé une seule fois, sur [callbackExecutor]. */
+private class BarcodeAnalyzer(
+    private val callbackExecutor: Executor,
+    private val onResult: (code: String, format: String) -> Unit
+) : ImageAnalysis.Analyzer {
 
-    private val scanner = BarcodeScanning.getClient(
-        BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
-            .build()
-    )
+    private val decoder = BarcodeDecoder()
 
     @Volatile
     private var done = false
 
-    @androidx.annotation.OptIn(ExperimentalGetImage::class)
+    @Volatile
+    private var closed = false
+
     override fun analyze(imageProxy: ImageProxy) {
-        val mediaImage = imageProxy.image
-        if (mediaImage == null || done) {
-            imageProxy.close()
-            return
-        }
-        val image = InputImage.fromMediaImage(mediaImage, imageProxy.imageInfo.rotationDegrees)
-        scanner.process(image)
-            .addOnSuccessListener { barcodes ->
-                val hit = barcodes.firstOrNull { !it.rawValue.isNullOrEmpty() }
-                if (hit != null && !done) {
-                    done = true
-                    onResult(hit.rawValue!!, hit.toZxingFormatName())
-                }
-            }
-            .addOnCompleteListener { imageProxy.close() }
+        // L'image doit toujours être libérée, sinon CameraX n'en envoie plus.
+        val hit = imageProxy.use { if (done || closed) null else decoder.decode(it.toGrayImage()) } ?: return
+        done = true
+        callbackExecutor.execute { if (!closed) onResult(hit.text, hit.format) }
     }
 
-    fun close() = scanner.close()
+    fun close() {
+        closed = true
+    }
 }
 
-/** Convertit le format ML Kit vers le nom du format ZXing (utilisé pour redessiner le code). */
-private fun Barcode.toZxingFormatName(): String = when (format) {
-    Barcode.FORMAT_QR_CODE -> "QR_CODE"
-    Barcode.FORMAT_CODE_128 -> "CODE_128"
-    Barcode.FORMAT_CODE_39 -> "CODE_39"
-    Barcode.FORMAT_CODE_93 -> "CODE_93"
-    Barcode.FORMAT_CODABAR -> "CODABAR"
-    Barcode.FORMAT_DATA_MATRIX -> "DATA_MATRIX"
-    Barcode.FORMAT_EAN_13 -> "EAN_13"
-    Barcode.FORMAT_EAN_8 -> "EAN_8"
-    Barcode.FORMAT_ITF -> "ITF"
-    Barcode.FORMAT_UPC_A -> "UPC_A"
-    Barcode.FORMAT_UPC_E -> "UPC_E"
-    Barcode.FORMAT_PDF417 -> "PDF_417"
-    Barcode.FORMAT_AZTEC -> "AZTEC"
-    else -> "QR_CODE"
+/** Plan de luminance (Y) de l'image, remis à l'endroit. */
+private fun ImageProxy.toGrayImage(): GrayImage {
+    val plane = planes[0]
+    val buffer = plane.buffer
+    val pixels = ByteArray(width * height)
+    for (y in 0 until height) {
+        // Chaque ligne peut être suivie d'octets de remplissage (rowStride > width).
+        buffer.position(y * plane.rowStride)
+        buffer.get(pixels, y * width, width)
+    }
+    return GrayImage(pixels, width, height).rotated(imageInfo.rotationDegrees)
 }

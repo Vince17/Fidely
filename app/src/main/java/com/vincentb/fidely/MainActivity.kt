@@ -25,9 +25,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.vincentb.fidely.ui.AboutScreen
 import com.vincentb.fidely.ui.AddEditScreen
+import com.vincentb.fidely.ui.ChangelogScreen
 import com.vincentb.fidely.ui.DetailScreen
 import com.vincentb.fidely.ui.HomeScreen
+import com.vincentb.fidely.ui.LicenseText
+import com.vincentb.fidely.ui.LicenseTextScreen
+import com.vincentb.fidely.ui.LicensesScreen
 import com.vincentb.fidely.ui.LoyaltyTheme
 import com.vincentb.fidely.ui.SettingsScreen
 import com.vincentb.fidely.ui.WidgetSettingsScreen
@@ -102,7 +107,31 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
         composable("settings") {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
-                onWidgetSettings = { navController.navigate("widget_settings") }
+                onWidgetSettings = { navController.navigate("widget_settings") },
+                onAbout = { navController.navigate("about") }
+            )
+        }
+        composable("about") {
+            AboutScreen(
+                onBack = { navController.popBackStack() },
+                onChangelog = { navController.navigate("changelog") },
+                onLicenses = { navController.navigate("licenses") },
+                onLicenseText = { navController.navigate("license/${it.name}") }
+            )
+        }
+        composable("changelog") {
+            ChangelogScreen(onBack = { navController.popBackStack() })
+        }
+        composable("licenses") {
+            LicensesScreen(
+                onBack = { navController.popBackStack() },
+                onLicenseText = { navController.navigate("license/${it.name}") }
+            )
+        }
+        composable("license/{$ARG_LICENSE}") { entry ->
+            LicenseTextScreen(
+                license = LicenseText.valueOf(entry.arguments?.getString(ARG_LICENSE)!!),
+                onBack = { navController.popBackStack() }
             )
         }
         composable("widget_settings") {
@@ -141,5 +170,6 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
 private const val NAV_FADE_MS = 700
 
 private const val ARG_FROM_WIDGET = "fromWidget"
+private const val ARG_LICENSE = "license"
 
 private fun NavBackStackEntry.openedFromWidget(): Boolean = arguments?.getBoolean(ARG_FROM_WIDGET) == true

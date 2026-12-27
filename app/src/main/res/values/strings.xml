@@ -148,6 +148,28 @@
     <string name="csv_header_number">Numéro</string>
     <string name="csv_header_format">Format</string>
 
+    <!-- À propos -->
+    <string name="about">À propos</string>
+    <string name="about_app">À propos de Fidely</string>
+    <string name="about_app_hint">Nouveautés, code source et licences</string>
+    <string name="version">Version %1$s</string>
+    <string name="whats_new">Nouveautés</string>
+    <string name="whats_new_hint">Ce qui a changé, version par version</string>
+    <string name="all_releases">Toutes les versions</string>
+    <string name="on_github">Sur GitHub</string>
+    <string name="source_code">Code source</string>
+    <string name="app_license">Licence de Fidely</string>
+    <string name="open_source_licenses">Licences open source</string>
+    <string name="open_source_licenses_hint">Bibliothèques utilisées par Fidely</string>
+    <string name="online_services">Service en ligne</string>
+    <string name="brandfetch_hint">Recherche de logos. Les logos appartiennent à leurs marques.</string>
+    <string name="opens_browser">Ouvre le navigateur</string>
+    <string name="no_browser">Aucune application ne peut ouvrir ce lien.</string>
+    <string name="copyright">© 2026 Vincent B\nFidely est un logiciel libre, distribué sans aucune garantie.</string>
+    <string name="license_gpl" translatable="false">GNU GPL v3</string>
+    <string name="license_apache" translatable="false">Apache 2.0</string>
+    <string name="license_mit" translatable="false">MIT</string>
+
     <!-- Widget -->
     <string name="section_widget">Widget</string>
     <string name="widget_settings_title">Réglages du widget</string>
