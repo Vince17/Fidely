@@ -1,9 +1,11 @@
 package com.vincentb.fidely.ui
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.text.format.DateFormat
@@ -17,13 +19,16 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -148,15 +153,19 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
     // Luminosité à fond tant que cet écran est affiché (pour que la caisse lise bien le code).
     if (settings.maxBrightness) FullBrightnessWhileVisible()
 
-    // Plein écran : en tournant le téléphone (paysage), ou en touchant le code (en portrait).
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Sans plein écran en paysage, la fiche reste en portrait
+    if (!settings.landscapeFullscreen) PortraitWhileVisible()
+
+    // Plein écran : en tournant le téléphone (paysage, si l'option est active), ou en touchant le code.
+    val rotatedFullscreen = settings.landscapeFullscreen &&
+        LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var fullscreenRequested by rememberSaveable { mutableStateOf(false) }
     val current0 = card
-    if (current0 != null && (landscape || fullscreenRequested)) {
-        BackHandler(enabled = !landscape) { fullscreenRequested = false }
+    if (current0 != null && (rotatedFullscreen || fullscreenRequested)) {
+        BackHandler(enabled = !rotatedFullscreen) { fullscreenRequested = false }
         FullscreenBarcode(
             card = current0,
-            onTap = { if (!landscape) fullscreenRequested = false }
+            onTap = { if (!rotatedFullscreen) fullscreenRequested = false }
         )
         return
     }
@@ -210,6 +219,7 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
         if (c != null) {
             DetailContent(
                 card = c,
+                landscapeFullscreen = settings.landscapeFullscreen,
                 onBarcodeClick = { fullscreenRequested = true },
                 modifier = Modifier
                     .fillMaxSize()
@@ -247,7 +257,12 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
 }
 
 @Composable
-private fun DetailContent(card: LoyaltyCard, onBarcodeClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun DetailContent(
+    card: LoyaltyCard,
+    landscapeFullscreen: Boolean,
+    onBarcodeClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val bitmap by produceState<Bitmap?>(initialValue = null, card.code, card.format) {
         val rendered = withContext(Dispatchers.Default) { BarcodeRenderer.render(card.code, card.format) }
         value = rendered
@@ -316,7 +331,8 @@ private fun DetailContent(card: LoyaltyCard, onBarcodeClick: () -> Unit, modifie
             textAlign = TextAlign.Center
         )
         Text(
-            stringResource(R.string.fullscreen_hint),
+            // Sans plein écran en paysage, seul le toucher reste proposé.
+            stringResource(if (landscapeFullscreen) R.string.fullscreen_hint else R.string.fullscreen_hint_tap),
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(bottom = 24.dp)
@@ -371,7 +387,7 @@ private fun InfoRow(label: String, value: String) {
 }
 
 /**
- * Code seul, en plein écran sur fond blanc, sur toute la largeur ; barres système masquées
+ * Code seul, en plein écran sur fond blanc, sur toute la largeur hors encoche ; barres système masquées
  * (un glissement depuis le bord les fait réapparaître temporairement).
  */
 @Composable
@@ -390,6 +406,8 @@ private fun FullscreenBarcode(card: LoyaltyCard, onTap: () -> Unit) {
                 indication = null,
                 onClick = onTap
             )
+            // Le fond blanc couvre tout l'écran, mais le code évite l'encoche de la caméra frontale.
+            .windowInsetsPadding(WindowInsets.displayCutout)
             .padding(horizontal = 12.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -453,6 +471,23 @@ private fun FullBrightnessWhileVisible() {
                 params.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
                 window.attributes = params
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+        }
+    }
+}
+
+/** Bloque l'écran en portrait, puis rend la rotation libre en quittant l'écran. */
+// Blocage voulu : il découle d'un réglage choisi par l'utilisateur et ne concerne que cet écran.
+@SuppressLint("SourceLockedOrientationActivity")
+@Composable
+private fun PortraitWhileVisible() {
+    val activity = LocalContext.current.findActivity() ?: return
+    DisposableEffect(activity) {
+        activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        onDispose {
+            // Activité recréée par la rotation elle-même : garder le blocage, sinon l'écran basculerait en boucle.
+            if (!activity.isChangingConfigurations) {
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
             }
         }
     }

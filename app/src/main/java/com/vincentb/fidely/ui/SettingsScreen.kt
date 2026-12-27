@@ -347,6 +347,12 @@ fun SettingsScreen(onBack: () -> Unit, onWidgetSettings: () -> Unit, viewModel: 
                 checked = settings.logoBackground,
                 onChange = { v -> update { it.copy(logoBackground = v) } }
             )
+            SwitchRow(
+                title = stringResource(R.string.landscape_fullscreen),
+                supporting = stringResource(R.string.landscape_fullscreen_hint),
+                checked = settings.landscapeFullscreen,
+                onChange = { v -> update { it.copy(landscapeFullscreen = v) } }
+            )
 
             // ---------- Widget
             HorizontalDivider(Modifier.padding(top = 8.dp))

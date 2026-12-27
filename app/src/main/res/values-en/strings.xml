@@ -77,6 +77,7 @@
     <string name="delete_message">“%1$s” will be removed from the app and the widget.</string>
     <string name="card_code_desc">Code of the %1$s card</string>
     <string name="fullscreen_hint">Tap the code or turn your phone sideways to show it full screen.</string>
+    <string name="fullscreen_hint_tap">Tap the code to show it full screen.</string>
     <string name="info_added">Added on</string>
     <string name="info_uses">Views</string>
     <plurals name="info_uses_count">
@@ -125,6 +126,8 @@
     <string name="brightness_hint">Turns brightness all the way up while a card is open, so the checkout scanner reads it easily.</string>
     <string name="logo_background">Logo color background</string>
     <string name="logo_background_hint">Tints a card\'s screen with the main color of its logo.</string>
+    <string name="landscape_fullscreen">Full screen in landscape</string>
+    <string name="landscape_fullscreen_hint">Shows the code full screen when you turn your phone sideways. When off, the card stays in portrait.</string>
 
     <string name="section_data">Data</string>
     <string name="export_csv">Export my cards (CSV)</string>
