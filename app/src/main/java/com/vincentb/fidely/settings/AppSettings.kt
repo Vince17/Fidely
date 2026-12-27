@@ -48,6 +48,8 @@ data class AppSettings(
     val maxBrightness: Boolean = true,
     /** Fond de l'écran d'une carte coloré selon la couleur dominante de son logo. */
     val logoBackground: Boolean = true,
+    /** Tourner le téléphone (paysage) affiche le code seul, en plein écran. */
+    val landscapeFullscreen: Boolean = true,
     val sort: CardSort = CardSort.ALPHABETICAL,
 
     // ----- Widget d'écran d'accueil (communs à tous les widgets posés)
@@ -91,6 +93,7 @@ class SettingsRepository(context: Context) {
             putBoolean(KEY_NAMES, updated.showCardNames)
             putBoolean(KEY_BRIGHTNESS, updated.maxBrightness)
             putBoolean(KEY_LOGO_BG, updated.logoBackground)
+            putBoolean(KEY_LANDSCAPE_FULLSCREEN, updated.landscapeFullscreen)
             putString(KEY_SORT, updated.sort.name)
             putInt(KEY_WIDGET_COLOR, updated.widgetColor)
             putFloat(KEY_WIDGET_OPACITY, updated.widgetOpacity)
@@ -117,6 +120,7 @@ class SettingsRepository(context: Context) {
             showCardNames = prefs.getBoolean(KEY_NAMES, defaults.showCardNames),
             maxBrightness = prefs.getBoolean(KEY_BRIGHTNESS, defaults.maxBrightness),
             logoBackground = prefs.getBoolean(KEY_LOGO_BG, defaults.logoBackground),
+            landscapeFullscreen = prefs.getBoolean(KEY_LANDSCAPE_FULLSCREEN, defaults.landscapeFullscreen),
             sort = enumOrDefault(prefs.getString(KEY_SORT, null), defaults.sort),
             widgetColor = prefs.getInt(KEY_WIDGET_COLOR, defaults.widgetColor),
             widgetOpacity = prefs.getFloat(KEY_WIDGET_OPACITY, defaults.widgetOpacity),
@@ -137,6 +141,7 @@ class SettingsRepository(context: Context) {
         const val KEY_CUSTOM_COLOR = "custom_color"
         const val KEY_ACCENT_TONE = "accent_tone"
         const val KEY_LOGO_BG = "logo_background"
+        const val KEY_LANDSCAPE_FULLSCREEN = "landscape_fullscreen"
         const val KEY_COLUMNS = "columns"
         const val KEY_NAMES = "show_names"
         const val KEY_BRIGHTNESS = "max_brightness"

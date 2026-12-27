@@ -77,6 +77,7 @@
     <string name="delete_message">« %1$s » sera retirée de l\'application et du widget.</string>
     <string name="card_code_desc">Code de la carte %1$s</string>
     <string name="fullscreen_hint">Touchez le code ou tournez le téléphone pour l\'afficher en plein écran.</string>
+    <string name="fullscreen_hint_tap">Touchez le code pour l\'afficher en plein écran.</string>
     <string name="info_added">Ajoutée le</string>
     <string name="info_uses">Consultations</string>
     <plurals name="info_uses_count">
@@ -125,6 +126,8 @@
     <string name="brightness_hint">Pousse la luminosité à fond quand une carte est ouverte, pour faciliter la lecture en caisse.</string>
     <string name="logo_background">Couleur du logo en fond</string>
     <string name="logo_background_hint">Colore l\'écran d\'une carte avec la couleur principale de son logo.</string>
+    <string name="landscape_fullscreen">Plein écran en paysage</string>
+    <string name="landscape_fullscreen_hint">Affiche le code en plein écran quand vous tournez le téléphone. Désactivé, la carte reste en portrait.</string>
 
     <string name="section_data">Données</string>
     <string name="export_csv">Exporter mes cartes (CSV)</string>
