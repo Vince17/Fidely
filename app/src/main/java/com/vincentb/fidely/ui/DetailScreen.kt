@@ -110,6 +110,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -199,6 +200,14 @@ class DetailViewModel(app: Application, savedState: SavedStateHandle) : AndroidV
         }
     }
 
+    fun togglePin() {
+        val pinned = !(card.value ?: return).pinned
+        viewModelScope.launch {
+            repository.setPinned(cardId, pinned)
+            _messages.send(Message(if (pinned) R.string.card_pinned else R.string.card_unpinned))
+        }
+    }
+
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
             card.value?.let { repository.delete(it) }
@@ -223,7 +232,8 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
     val resources = LocalResources.current
 
     LaunchedEffect(Unit) {
-        viewModel.messages.collect { message ->
+        // Le dernier message remplace le précédent, sans file d'attente.
+        viewModel.messages.collectLatest { message ->
             val result = snackbar.showSnackbar(
                 message = resources.getString(message.text),
                 actionLabel = message.undo?.let { resources.getString(R.string.undo) },
@@ -302,6 +312,15 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
                         }
                         IconButton(onClick = { confirmDelete = true }) {
                             Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete))
+                        }
+                        // Une carte archivée n'est plus sur l'accueil ; elle retrouve son épingle si on la restaure.
+                        if (!c.isArchived) {
+                            IconButton(onClick = viewModel::togglePin) {
+                                Icon(
+                                    painterResource(pinIcon(c.pinned)),
+                                    contentDescription = stringResource(if (c.pinned) R.string.unpin else R.string.pin)
+                                )
+                            }
                         }
                     }
                 }

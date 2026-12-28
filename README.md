@@ -14,6 +14,9 @@ Application Android (Kotlin, Jetpack Compose) pour ranger ses cartes de fidélit
 - **Affichage d'une carte** (toucher une carte à l'accueil ou dans le widget) : nom, logo et code en grand sur fond blanc,
   **luminosité écran forcée au maximum** et écran maintenu allumé ; l'état normal est restauré en quittant l'écran.
 - **Modifier / supprimer** une carte depuis son écran.
+- **Épingler** une carte (depuis son écran, ou par un appui long sur l'accueil) : elle passe dans la
+  section
+  « Épinglées », tout en haut. L'ordre du widget ne change pas.
 - **Widget d'accueil** « Mes cartes » : mosaïque de **5 colonnes**, défilement vertical pour voir les autres cartes,
   un toucher ouvre directement la carte. Il se met à jour tout seul quand vous ajoutez, modifiez ou supprimez une carte.
 

@@ -1,6 +1,7 @@
 package com.vincentb.fidely.ui
 
 import android.app.Application
+import android.content.res.Resources
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -73,6 +74,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -99,6 +102,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -137,7 +141,11 @@ data class HomeUiState(
     val numberedNames: Map<Long, String> = emptyMap(),
     val archivedCount: Int = 0,
     val settings: AppSettings = AppSettings()
-)
+) {
+    /** Les résultats d'une recherche forment une seule liste ; sinon les cartes épinglées ont leur section. */
+    val searching: Boolean get() = query.isNotBlank()
+    val showSections: Boolean get() = !searching && cards.any { it.pinned }
+}
 
 class HomeViewModel(app: Application, private val savedState: SavedStateHandle) : AndroidViewModel(app) {
 
@@ -161,6 +169,7 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
             .sortedWith(compareBy({ it.type }, { it.key }))
         // Un filtre dont la dernière carte a disparu ne doit pas laisser une liste vide.
         val typeFilter = types.firstOrNull { it.key == typeName }
+        val order = if (tab == HomeTab.TEMPORARY) BY_EXPIRY else comparatorFor(settings.sort)
         HomeUiState(
             loaded = true,
             totalCount = all.size,
@@ -176,7 +185,8 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
                     }
                 }
                 .filter { needle.isEmpty() || (names[it.id] ?: it.name).searchKey().contains(needle) }
-                .sortedWith(if (tab == HomeTab.TEMPORARY) BY_EXPIRY else comparatorFor(settings.sort)),
+                // Épinglées d'abord, ici et non dans comparatorFor() : le widget garde son ordre.
+                .sortedWith(compareByDescending<LoyaltyCard> { it.pinned }.then(order)),
             query = q,
             hasTemporary = hasTemporary,
             tab = tab,
@@ -211,7 +221,7 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
     private val _importing = MutableStateFlow(false)
     val importing: StateFlow<Boolean> = _importing.asStateFlow()
 
-    private val _messages = Channel<DataMessage>(Channel.BUFFERED)
+    private val _messages = Channel<(Resources) -> String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
     fun import(uri: Uri) {
@@ -219,10 +229,18 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
         _importing.value = true
         viewModelScope.launch {
             try {
-                _messages.send(importCsv(getApplication(), uri))
+                val result = importCsv(getApplication(), uri)
+                _messages.send { result.text(it) }
             } finally {
                 _importing.value = false
             }
+        }
+    }
+
+    fun togglePin(card: LoyaltyCard) {
+        viewModelScope.launch {
+            (getApplication<Application>() as CardsApp).repository.setPinned(card.id, !card.pinned)
+            _messages.send { it.getString(if (card.pinned) R.string.card_unpinned else R.string.card_pinned) }
         }
     }
 
@@ -267,7 +285,8 @@ fun HomeScreen(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.messages.collect { snackbar.showSnackbar(it.text(resources)) }
+        // Le dernier message remplace le précédent, sans file d'attente.
+        viewModel.messages.collectLatest { snackbar.showSnackbar(it(resources)) }
     }
 
     Scaffold(
@@ -370,30 +389,48 @@ fun HomeScreen(
                 }
             }
 
-            if (state.tab == HomeTab.TEMPORARY) {
-                items(state.cards, key = { it.id }, span = { GridItemSpan(maxLineSpan) }) { card ->
-                    TicketCard(
-                        card = card,
-                        name = state.numberedNames[card.id] ?: card.name,
-                        brandColor = rememberBrandColor(card, settings.logoBackground),
-                        onClick = { onOpen(card.id) },
-                        modifier = Modifier.animateItem()
-                    )
-                }
-                if (state.archivedCount > 0) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "archive") {
-                        ArchiveRow(state.archivedCount, onClick = onArchive)
+            val asTickets = state.tab == HomeTab.TEMPORARY
+            val cardItems = { cards: List<LoyaltyCard> ->
+                items(
+                    cards,
+                    key = { it.id },
+                    span = if (asTickets) {
+                        { GridItemSpan(maxLineSpan) }
+                    } else {
+                        null
                     }
-                }
-            } else {
-                items(state.cards, key = { it.id }) { card ->
+                ) { card ->
                     HomeCard(
                         card = card,
                         name = state.numberedNames[card.id] ?: card.name,
                         settings = settings,
+                        asTicket = asTickets,
+                        showPin = state.searching && card.pinned,
                         onOpen = { onOpen(card.id) },
+                        onTogglePin = { viewModel.togglePin(card) },
                         modifier = Modifier.animateItem()
                     )
+                }
+            }
+            if (state.showSections) {
+                val (pinned, others) = state.cards.partition { it.pinned }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "pinned") {
+                    SectionTitle(stringResource(R.string.section_pinned), pinned = true, Modifier.animateItem())
+                }
+                cardItems(pinned)
+                if (others.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "others") {
+                        SectionTitle(stringResource(R.string.section_others), pinned = false, Modifier.animateItem())
+                    }
+                    cardItems(others)
+                }
+            } else {
+                cardItems(state.cards)
+            }
+
+            if (asTickets && state.archivedCount > 0) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "archive") {
+                    ArchiveRow(state.archivedCount, onClick = onArchive)
                 }
             }
         }
@@ -429,6 +466,30 @@ private fun TypeFilters(types: List<TypeFilter>, selected: TypeFilter?, onSelect
     }
 }
 
+/** Titre d'une section de l'accueil, précédé d'une épingle pour les cartes épinglées. */
+@Composable
+private fun SectionTitle(text: String, pinned: Boolean, modifier: Modifier = Modifier) {
+    val color = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, top = 4.dp)
+            .semantics { heading() }
+    ) {
+        if (pinned) {
+            Icon(
+                painterResource(R.drawable.ic_pin_filled),
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge, color = color)
+    }
+}
+
 /** Accès aux cartes archivées, en bas de l'onglet « Temporaires ». */
 @Composable
 private fun ArchiveRow(count: Int, onClick: () -> Unit) {
@@ -460,29 +521,55 @@ private fun ArchiveRow(count: Int, onClick: () -> Unit) {
     }
 }
 
-/** Carte de l'accueil : un appui l'ouvre, un appui long propose de copier son numéro. */
+/** Carte de l'accueil : un appui l'ouvre, un appui long propose de l'épingler ou de copier son numéro. */
 @Composable
 private fun HomeCard(
     card: LoyaltyCard,
     name: String,
     settings: AppSettings,
+    asTicket: Boolean,
+    showPin: Boolean,
     onOpen: () -> Unit,
+    onTogglePin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
     Box(modifier) {
-        WalletCard(
-            name = name,
-            brandColor = rememberBrandColor(card, settings.logoBackground),
-            showName = settings.showCardNames,
-            onClick = onOpen,
-            onLongClick = { menuOpen = true },
-            onLongClickLabel = stringResource(R.string.card_options),
-            ticket = card.isTemporary,
-            info = tileInfo(card)
-        ) { logoModifier -> LogoImage(card, logoModifier) }
+        val brandColor = rememberBrandColor(card, settings.logoBackground)
+        val optionsLabel = stringResource(R.string.card_options)
+        if (asTicket) {
+            TicketCard(
+                card = card,
+                name = name,
+                brandColor = brandColor,
+                onClick = onOpen,
+                onLongClick = { menuOpen = true },
+                onLongClickLabel = optionsLabel,
+                pinned = showPin
+            )
+        } else {
+            WalletCard(
+                name = name,
+                brandColor = brandColor,
+                showName = settings.showCardNames,
+                onClick = onOpen,
+                onLongClick = { menuOpen = true },
+                onLongClickLabel = optionsLabel,
+                ticket = card.isTemporary,
+                info = tileInfo(card),
+                pinned = showPin
+            ) { logoModifier -> LogoImage(card, logoModifier) }
+        }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(if (card.pinned) R.string.unpin else R.string.pin)) },
+                leadingIcon = { Icon(painterResource(pinIcon(card.pinned)), contentDescription = null) },
+                onClick = {
+                    onTogglePin()
+                    menuOpen = false
+                }
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.copy_number)) },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_copy), contentDescription = null) },
