@@ -127,10 +127,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun export(uri: Uri, headers: List<String>) = runBusy {
         val message = runCatching {
-            val (csv, count) = cardsApp.repository.exportCsv(headers)
-            withContext(Dispatchers.IO) {
-                getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
-                    ?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+            val count = withContext(Dispatchers.IO) {
+                cardsApp.contentResolver.openOutputStream(uri, "wt")
+                    ?.use { cardsApp.repository.export(it, headers) }
                     ?: error("Flux indisponible")
             }
             DataMessage.Exported(count)
@@ -139,7 +138,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun import(uri: Uri) = runBusy {
-        _messages.send(importCsv(cardsApp, uri))
+        _messages.send(importCards(cardsApp, uri))
     }
 
     private fun runBusy(block: suspend () -> Unit) {
@@ -192,10 +191,16 @@ fun SettingsScreen(
         stringResource(R.string.csv_header_archived),
         stringResource(R.string.csv_header_currency),
         stringResource(R.string.csv_header_custom_type),
-        stringResource(R.string.csv_header_pinned)
+        stringResource(R.string.csv_header_pinned),
+        stringResource(R.string.csv_header_created),
+        stringResource(R.string.csv_header_use_count),
+        stringResource(R.string.csv_header_last_used),
+        stringResource(R.string.csv_header_keep_expired),
+        stringResource(R.string.csv_header_logo),
+        stringResource(R.string.csv_header_uses)
     )
     val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/csv")
+        ActivityResultContracts.CreateDocument("application/zip")
     ) { uri -> if (uri != null) viewModel.export(uri, headers) }
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -392,17 +397,17 @@ fun SettingsScreen(
             }
 
             ClickableRow(
-                title = stringResource(R.string.export_csv),
-                supporting = stringResource(R.string.export_csv_hint),
+                title = stringResource(R.string.export_cards),
+                supporting = stringResource(R.string.export_cards_hint),
                 enabled = !busy,
-                onClick = { exportLauncher.launch("fidely-${LocalDate.now()}.csv") }
+                onClick = { exportLauncher.launch("fidely-${LocalDate.now()}.zip") }
             )
             ClickableRow(
-                title = stringResource(R.string.import_csv),
-                supporting = stringResource(R.string.import_csv_hint),
+                title = stringResource(R.string.import_cards),
+                supporting = stringResource(R.string.import_cards_hint),
                 enabled = !busy,
                 onClick = {
-                    importLauncher.launch(CSV_IMPORT_MIME_TYPES)
+                    importLauncher.launch(IMPORT_MIME_TYPES)
                 }
             )
 

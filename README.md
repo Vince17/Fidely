@@ -17,6 +17,9 @@ Application Android (Kotlin, Jetpack Compose) pour ranger ses cartes de fidélit
 - **Épingler** une carte (depuis son écran, ou par un appui long sur l'accueil) : elle passe dans la
   section
   « Épinglées », tout en haut. L'ordre du widget ne change pas.
+- **Exporter / importer** toutes les cartes depuis les paramètres : un fichier ZIP avec un CSV
+  lisible dans un tableur et
+  les logos. Soldes, dates, épingles, consultations et historique sont restitués à l'identique.
 - **Deux widgets d'accueil**, « Cartes de fidélité » (mosaïque) et « Cartes temporaires » (liste de
   tickets) : défilement
   vertical, un toucher ouvre directement la carte. Ils se mettent à jour tout seuls quand vos cartes
