@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -78,10 +81,12 @@ private val WIDGET_MAX_CARDS = listOf(0, 5, 10, 15, 20)
  * Réglages du widget d'écran d'accueil : couleur et opacité du fond, cartes par ligne, nombre de cartes.
  * Utilisé par l'écran de configuration du widget et depuis les Paramètres de l'application.
  * Les changements sont enregistrés immédiatement ; les widgets se mettent à jour d'eux-mêmes.
+ *
+ * @param temporary réglages ouverts depuis le widget des cartes temporaires, une liste sans colonnes ni tri
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WidgetSettingsScreen(onDone: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
+fun WidgetSettingsScreen(onDone: () -> Unit, temporary: Boolean = false, viewModel: SettingsViewModel = viewModel()) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val update = viewModel::update
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
@@ -116,7 +121,8 @@ fun WidgetSettingsScreen(onDone: () -> Unit, viewModel: SettingsViewModel = view
                 opacity = settings.widgetOpacity,
                 columns = settings.widgetColumns,
                 showNames = settings.widgetShowNames,
-                brandColors = settings.logoBackground
+                brandColors = settings.logoBackground,
+                temporary = temporary
             )
 
             // ---------- Couleur du fond
@@ -163,15 +169,17 @@ fun WidgetSettingsScreen(onDone: () -> Unit, viewModel: SettingsViewModel = view
             )
 
             // ---------- Cartes par ligne
-            Text(stringResource(R.string.columns), style = MaterialTheme.typography.bodyLarge)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                WIDGET_COLUMNS.forEachIndexed { index, value ->
-                    SegmentedButton(
-                        selected = settings.widgetColumns == value,
-                        onClick = { update { it.copy(widgetColumns = value) } },
-                        shape = SegmentedButtonDefaults.itemShape(index, WIDGET_COLUMNS.size),
-                        icon = {}
-                    ) { Text(value.toString()) }
+            if (!temporary) {
+                Text(stringResource(R.string.columns), style = MaterialTheme.typography.bodyLarge)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    WIDGET_COLUMNS.forEachIndexed { index, value ->
+                        SegmentedButton(
+                            selected = settings.widgetColumns == value,
+                            onClick = { update { it.copy(widgetColumns = value) } },
+                            shape = SegmentedButtonDefaults.itemShape(index, WIDGET_COLUMNS.size),
+                            icon = {}
+                        ) { Text(value.toString()) }
+                    }
                 }
             }
 
@@ -189,39 +197,50 @@ fun WidgetSettingsScreen(onDone: () -> Unit, viewModel: SettingsViewModel = view
             }
 
             // ---------- Tri
-            Text(stringResource(R.string.widget_sort), style = MaterialTheme.typography.bodyLarge)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                CardSort.entries.forEachIndexed { index, sort ->
-                    SegmentedButton(
-                        selected = settings.widgetSort == sort,
-                        onClick = { update { it.copy(widgetSort = sort) } },
-                        shape = SegmentedButtonDefaults.itemShape(index, CardSort.entries.size),
-                        icon = {}
-                    ) { Text(stringResource(sort.label), maxLines = 1) }
+            if (!temporary) {
+                Text(stringResource(R.string.widget_sort), style = MaterialTheme.typography.bodyLarge)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    CardSort.entries.forEachIndexed { index, sort ->
+                        SegmentedButton(
+                            selected = settings.widgetSort == sort,
+                            onClick = { update { it.copy(widgetSort = sort) } },
+                            shape = SegmentedButtonDefaults.itemShape(index, CardSort.entries.size),
+                            icon = {}
+                        ) { Text(stringResource(sort.label), maxLines = 1) }
+                    }
                 }
             }
 
             // ---------- Nom des enseignes
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(
-                        value = settings.widgetShowNames,
-                        role = Role.Switch,
-                        onValueChange = { v -> update { it.copy(widgetShowNames = v) } }
+            if (!temporary) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = settings.widgetShowNames,
+                            role = Role.Switch,
+                            onValueChange = { v -> update { it.copy(widgetShowNames = v) } }
+                        )
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.widget_show_names),
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f)
                     )
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    stringResource(R.string.widget_show_names),
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f)
-                )
-                Switch(checked = settings.widgetShowNames, onCheckedChange = null)
+                    Switch(checked = settings.widgetShowNames, onCheckedChange = null)
+                }
             }
+
             Text(
                 stringResource(R.string.widget_brand_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Text(
+                stringResource(R.string.widget_shared_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -263,9 +282,83 @@ private val PREVIEW_CARDS = listOf(
     "Pharmacie" to 0xFF155E4D.toInt()
 )
 
+private class PreviewTicket(
+    @param:StringRes val name: Int,
+    @param:StringRes val details: Int,
+    @param:StringRes val balance: Int?,
+    val color: Int
+)
+
+/** Les mêmes que dans l'aperçu de la liste des widgets (`layout/widget_preview_temporary.xml`). */
+private val PREVIEW_TICKETS = listOf(
+    PreviewTicket(R.string.preview_cinema, R.string.type_cinema, R.string.preview_entries, 0xFF6D28D9.toInt()),
+    PreviewTicket(R.string.preview_bookshop, R.string.type_gift, R.string.preview_amount, 0xFF0E7490.toInt()),
+    PreviewTicket(R.string.preview_museum, R.string.type_museum, null, 0xFFB82D1B.toInt())
+)
+
+@Composable
+private fun TicketPreview(ticket: PreviewTicket, brandColors: Boolean) {
+    val name = stringResource(ticket.name)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(3.dp)
+            .height(54.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFFFFFBF6))
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .width(66.dp)
+                .fillMaxHeight()
+                .background(if (brandColors) Color(ticket.color) else Color(0xFFE6E6EA))
+                .padding(6.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.White)
+        ) {
+            Text(
+                initialsOf(name),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Black,
+                color = Color(ticket.color)
+            )
+        }
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(horizontal = 10.dp)
+        ) {
+            Text(name, style = MaterialTheme.typography.titleSmall, color = Color(0xFF1B1646), maxLines = 1)
+            Text(
+                stringResource(ticket.details),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFF5B5670),
+                maxLines = 1
+            )
+        }
+        ticket.balance?.let {
+            Text(
+                stringResource(it),
+                style = MaterialTheme.typography.titleSmall,
+                color = Color(0xFF1B1646),
+                modifier = Modifier.padding(end = 12.dp)
+            )
+        }
+    }
+}
+
 /** Aperçu du widget posé sur un fond d'écran, avec le même dessin de carte que le vrai widget. */
 @Composable
-private fun WidgetPreview(color: Int, opacity: Float, columns: Int, showNames: Boolean, brandColors: Boolean) {
+private fun WidgetPreview(
+    color: Int,
+    opacity: Float,
+    columns: Int,
+    showNames: Boolean,
+    brandColors: Boolean,
+    temporary: Boolean
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -289,6 +382,10 @@ private fun WidgetPreview(color: Int, opacity: Float, columns: Int, showNames: B
                 .background(Color(color).copy(alpha = opacity))
                 .padding(6.dp)
         ) {
+            if (temporary) {
+                PREVIEW_TICKETS.forEach { TicketPreview(it, brandColors) }
+                return@Column
+            }
             PREVIEW_CARDS.take(columns * 2).chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
                     row.forEach { (name, brand) ->

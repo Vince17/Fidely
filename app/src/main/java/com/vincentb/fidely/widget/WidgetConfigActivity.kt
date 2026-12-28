@@ -14,7 +14,8 @@ import com.vincentb.fidely.ui.WidgetSettingsScreen
 
 /**
  * Écran de configuration du widget : ouvert à l'ajout du widget, et (Android 12+) par un appui long
- * sur le widget → « Paramètres du widget ». Les réglages sont communs à tous les widgets.
+ * sur le widget → « Paramètres du widget ». Les réglages sont communs à tous les widgets ; seuls ceux qui
+ * concernent le widget ouvert sont affichés.
  */
 class WidgetConfigActivity : AppCompatActivity() {
 
@@ -30,11 +31,14 @@ class WidgetConfigActivity : AppCompatActivity() {
         // Les réglages sont enregistrés au fil de l'eau : même un retour arrière valide l'ajout du widget.
         setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
 
+        val temporary = AppWidgetManager.getInstance(this).getAppWidgetInfo(widgetId)?.provider?.className ==
+            TemporaryWidgetReceiver::class.java.name
+
         val settingsRepository = (application as CardsApp).settings
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle()
             LoyaltyTheme(settings) {
-                WidgetSettingsScreen(onDone = { finish() })
+                WidgetSettingsScreen(onDone = { finish() }, temporary = temporary)
             }
         }
     }

@@ -9,12 +9,13 @@ import com.vincentb.fidely.CardsApp
 import kotlinx.coroutines.launch
 
 /**
+ * Base des deux widgets.
+ *
  * À partir de l'API 32, le widget est dessiné directement (voir [WidgetRenderer]) : on ne passe
  * pas par Glance, qui démarrerait une session concurrente. Cela couvre aussi le redémarrage du
  * téléphone et la mise à jour de l'application, après lesquels Android envoie un APPWIDGET_UPDATE.
  */
-class LoyaltyWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = LoyaltyWidget()
+abstract class CardsWidgetReceiver(final override val glanceAppWidget: GlanceAppWidget) : GlanceAppWidgetReceiver() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         if (WidgetRenderer.isDirectRenderSupported) {
@@ -43,10 +44,16 @@ class LoyaltyWidgetReceiver : GlanceAppWidgetReceiver() {
         val pendingResult = goAsync()
         app.appScope.launch {
             try {
-                WidgetRenderer.render(app, appWidgetIds)
+                WidgetRenderer.render(app, appWidgetIds, glanceAppWidget)
             } finally {
                 pendingResult.finish()
             }
         }
     }
 }
+
+/** Cartes de fidélité. Ne pas renommer cette classe : les widgets déjà posés y sont rattachés. */
+class LoyaltyWidgetReceiver : CardsWidgetReceiver(LoyaltyWidget())
+
+/** Cartes temporaires. */
+class TemporaryWidgetReceiver : CardsWidgetReceiver(TemporaryWidget())

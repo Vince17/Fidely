@@ -17,8 +17,10 @@ Application Android (Kotlin, Jetpack Compose) pour ranger ses cartes de fidélit
 - **Épingler** une carte (depuis son écran, ou par un appui long sur l'accueil) : elle passe dans la
   section
   « Épinglées », tout en haut. L'ordre du widget ne change pas.
-- **Widget d'accueil** « Mes cartes » : mosaïque de **5 colonnes**, défilement vertical pour voir les autres cartes,
-  un toucher ouvre directement la carte. Il se met à jour tout seul quand vous ajoutez, modifiez ou supprimez une carte.
+- **Deux widgets d'accueil**, « Cartes de fidélité » (mosaïque) et « Cartes temporaires » (liste de
+  tickets) : défilement
+  vertical, un toucher ouvre directement la carte. Ils se mettent à jour tout seuls quand vos cartes
+  changent.
 
 ### Cartes et billets temporaires
 
@@ -32,14 +34,15 @@ Fidélité » et
 - Utilisations partielles avec solde restant, historique et annulation.
 - Archivage automatique d'une carte épuisée, ou le lendemain de son expiration ; restauration
   possible.
-- Absentes du widget, qui reste réservé aux cartes de fidélité.
+- Widget dédié : les prochaines à expirer en premier, avec leur date et leur solde.
 
-## Le widget
+## Les widgets
 
-Ajout : appui long sur l'écran d'accueil → Widgets → « Cartes de fidélité » → « Mes cartes ».
-Il est proposé en 4×3 cases par défaut et redimensionnable. Le nombre de colonnes est fixé à 5 (constante `COLUMNS`
-dans `widget/LoyaltyWidget.kt`) ; le nombre de lignes visibles dépend de la hauteur donnée au widget (3 lignes à
-partir d'environ 3 cases de haut). Les tuiles font 66 dp de haut (`TileContent`).
+Ajout : appui long sur l'écran d'accueil → Widgets → « Fidely », puis choisir selon l'aperçu.
+Les deux widgets sont proposés en 4×2 cases par défaut et redimensionnables. Appui long sur un
+widget → Paramètres pour
+le régler : colonnes, tri et noms ne concernent que les cartes de fidélité ; fond et nombre de
+cartes valent pour les deux.
 
 ## Structure
 
@@ -52,7 +55,7 @@ app/src/main/java/com/vincentb/fidely/
   barcode/               BarcodeRenderer (ZXing : redessine le QR code / code-barres)
   scan/                  ScannerView (CameraX), BarcodeDecoder (ZXing)
   ui/                    écrans Compose (Home, AddEdit, Detail, Settings, About) et thème
-  widget/                widget Glance (mosaïque 5 colonnes)
+  widget/                widgets Glance (mosaïque des cartes de fidélité, liste des cartes temporaires)
 ```
 
 ## Licence

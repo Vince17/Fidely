@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?><!-- Aperçu dans la liste des widgets (Android 12+). Affiché par le launcher : vues compatibles RemoteViews uniquement. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/WidgetPreview">
+
+    <LinearLayout style="@style/WidgetPreview.Ticket">
+
+        <FrameLayout
+            style="@style/WidgetPreview.Ticket.Stub"
+            android:backgroundTint="#6D28D9">
+
+            <TextView
+                style="@style/WidgetPreview.Ticket.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_cinema"
+                android:textColor="#6D28D9" />
+        </FrameLayout>
+
+        <LinearLayout style="@style/WidgetPreview.Ticket.Texts">
+
+            <TextView
+                style="@style/WidgetPreview.Ticket.Name"
+                android:text="@string/preview_cinema" />
+
+            <TextView
+                style="@style/WidgetPreview.Ticket.Details"
+                android:text="@string/type_cinema" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/WidgetPreview.Ticket.Balance"
+            android:text="@string/preview_entries" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/WidgetPreview.Ticket">
+
+        <FrameLayout
+            style="@style/WidgetPreview.Ticket.Stub"
+            android:backgroundTint="#0E7490">
+
+            <TextView
+                style="@style/WidgetPreview.Ticket.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_bookshop"
+                android:textColor="#0E7490" />
+        </FrameLayout>
+
+        <LinearLayout style="@style/WidgetPreview.Ticket.Texts">
+
+            <TextView
+                style="@style/WidgetPreview.Ticket.Name"
+                android:text="@string/preview_bookshop" />
+
+            <TextView
+                style="@style/WidgetPreview.Ticket.Details"
+                android:text="@string/type_gift" />
+        </LinearLayout>
+
+        <TextView
+            style="@style/WidgetPreview.Ticket.Balance"
+            android:text="@string/preview_amount" />
+    </LinearLayout>
+
+    <LinearLayout style="@style/WidgetPreview.Ticket">
+
+        <FrameLayout
+            style="@style/WidgetPreview.Ticket.Stub"
+            android:backgroundTint="#B82D1B">
+
+            <TextView
+                style="@style/WidgetPreview.Ticket.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_museum"
+                android:textColor="#B82D1B" />
+        </FrameLayout>
+
+        <LinearLayout style="@style/WidgetPreview.Ticket.Texts">
+
+            <TextView
+                style="@style/WidgetPreview.Ticket.Name"
+                android:text="@string/preview_museum" />
+
+            <TextView
+                style="@style/WidgetPreview.Ticket.Details"
+                android:text="@string/type_museum" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

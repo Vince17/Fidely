@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Fidely</string>
-    <string name="widget_name">My cards</string>
+    <string name="widget_name">Loyalty cards</string>
     <string name="widget_description">A scrollable grid of your loyalty cards.</string>
     <string name="widget_empty">No cards yet. Tap to open the app and add one.</string>
+    <string name="widget_temporary_name">Temporary cards</string>
+    <string name="widget_temporary_description">Your gift cards and tickets, with their balance and expiry date.</string>
+    <string name="widget_temporary_empty">No temporary cards. Tap to open the app and add one.</string>
 
     <!-- Common -->
     <string name="back">Back</string>
@@ -287,5 +290,24 @@
     <string name="widget_brand_hint">Cards take their logo color when “Logo color background” is turned on in Settings.</string>
     <string name="widget_sort">Sort cards</string>
     <string name="widget_show_names">Show store names</string>
+    <string name="widget_shared_hint">The background and the number of cards shown apply to both widgets: loyalty cards and temporary cards.</string>
+
+    <!-- Enseignes fictives des aperçus de widget -->
+    <string name="preview_bakery">Bakery</string>
+    <string name="preview_sport">Sport</string>
+    <string name="preview_bookshop">Bookshop</string>
+    <string name="preview_garden">Garden</string>
+    <string name="preview_beauty">Perfume</string>
+    <string name="preview_diy">Hardware</string>
+    <string name="preview_grocer">Grocer</string>
+    <string name="preview_pharmacy">Pharmacy</string>
+    <string name="preview_optician">Optician</string>
+    <string name="preview_florist">Flowers</string>
+    <string name="preview_shoes">Shoes</string>
+    <string name="preview_coffee">Coffee</string>
+    <string name="preview_cinema">Lumière Cinema</string>
+    <string name="preview_museum">Harbour Museum</string>
+    <string name="preview_entries">3 entries</string>
+    <string name="preview_amount">€32.50</string>
     <string name="done">Done</string>
 </resources>

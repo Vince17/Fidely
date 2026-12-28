@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?><!-- Aperçu dans la liste des widgets (Android 12+). Affiché par le launcher : vues compatibles RemoteViews uniquement. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/WidgetPreview">
+
+    <LinearLayout style="@style/WidgetPreview.Row">
+
+        <LinearLayout
+            style="@style/WidgetPreview.Card"
+            android:backgroundTint="#C25516">
+
+            <TextView
+                style="@style/WidgetPreview.Card.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_bakery"
+                android:textColor="#C25516" />
+
+            <TextView
+                style="@style/WidgetPreview.Card.Name"
+                android:text="@string/preview_bakery" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/WidgetPreview.Card"
+            android:backgroundTint="#36438F">
+
+            <TextView
+                style="@style/WidgetPreview.Card.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_sport"
+                android:textColor="#36438F" />
+
+            <TextView
+                style="@style/WidgetPreview.Card.Name"
+                android:text="@string/preview_sport" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/WidgetPreview.Card"
+            android:backgroundTint="#0E7490">
+
+            <TextView
+                style="@style/WidgetPreview.Card.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_bookshop"
+                android:textColor="#0E7490" />
+
+            <TextView
+                style="@style/WidgetPreview.Card.Name"
+                android:text="@string/preview_bookshop" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/WidgetPreview.Card"
+            android:backgroundTint="#155E4D">
+
+            <TextView
+                style="@style/WidgetPreview.Card.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_garden"
+                android:textColor="#155E4D" />
+
+            <TextView
+                style="@style/WidgetPreview.Card.Name"
+                android:text="@string/preview_garden" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout style="@style/WidgetPreview.Row">
+
+        <LinearLayout
+            style="@style/WidgetPreview.Card"
+            android:backgroundTint="#BE185D">
+
+            <TextView
+                style="@style/WidgetPreview.Card.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_beauty"
+                android:textColor="#BE185D" />
+
+            <TextView
+                style="@style/WidgetPreview.Card.Name"
+                android:text="@string/preview_beauty" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/WidgetPreview.Card"
+            android:backgroundTint="#6D28D9">
+
+            <TextView
+                style="@style/WidgetPreview.Card.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_diy"
+                android:textColor="#6D28D9" />
+
+            <TextView
+                style="@style/WidgetPreview.Card.Name"
+                android:text="@string/preview_diy" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/WidgetPreview.Card"
+            android:backgroundTint="#4D7C0F">
+
+            <TextView
+                style="@style/WidgetPreview.Card.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_grocer"
+                android:textColor="#4D7C0F" />
+
+            <TextView
+                style="@style/WidgetPreview.Card.Name"
+                android:text="@string/preview_grocer" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/WidgetPreview.Card"
+            android:backgroundTint="#155E4D">
+
+            <TextView
+                style="@style/WidgetPreview.Card.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_pharmacy"
+                android:textColor="#155E4D" />
+
+            <TextView
+                style="@style/WidgetPreview.Card.Name"
+                android:text="@string/preview_pharmacy" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout style="@style/WidgetPreview.Row">
+
+        <LinearLayout
+            style="@style/WidgetPreview.Card"
+            android:backgroundTint="#36438F">
+
+            <TextView
+                style="@style/WidgetPreview.Card.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_optician"
+                android:textColor="#36438F" />
+
+            <TextView
+                style="@style/WidgetPreview.Card.Name"
+                android:text="@string/preview_optician" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/WidgetPreview.Card"
+            android:backgroundTint="#BE185D">
+
+            <TextView
+                style="@style/WidgetPreview.Card.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_florist"
+                android:textColor="#BE185D" />
+
+            <TextView
+                style="@style/WidgetPreview.Card.Name"
+                android:text="@string/preview_florist" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/WidgetPreview.Card"
+            android:backgroundTint="#B82D1B">
+
+            <TextView
+                style="@style/WidgetPreview.Card.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_shoes"
+                android:textColor="#B82D1B" />
+
+            <TextView
+                style="@style/WidgetPreview.Card.Name"
+                android:text="@string/preview_shoes" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/WidgetPreview.Card"
+            android:backgroundTint="#C25516">
+
+            <TextView
+                style="@style/WidgetPreview.Card.Logo"
+                android:maxLength="1"
+                android:text="@string/preview_coffee"
+                android:textColor="#C25516" />
+
+            <TextView
+                style="@style/WidgetPreview.Card.Name"
+                android:text="@string/preview_coffee" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
