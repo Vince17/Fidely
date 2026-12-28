@@ -98,6 +98,7 @@
         <item quantity="one">%d time</item>
         <item quantity="other">%d times</item>
     </plurals>
+    <string name="reset_uses">Reset</string>
     <string name="info_previous">Previous view</string>
     <string name="info_first">First view</string>
     <string name="info_format">Code format</string>

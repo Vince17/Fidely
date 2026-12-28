@@ -40,6 +40,10 @@ interface CardDao {
     @Query("UPDATE cards SET useCount = useCount + 1, lastUsedAt = :now WHERE id = :id")
     suspend fun markUsed(id: Long, now: Long)
 
+    /** Change le nombre de consultations sans toucher à la date de la dernière. */
+    @Query("UPDATE cards SET useCount = :count WHERE id = :id")
+    suspend fun setUseCount(id: Long, count: Int)
+
     @Query("UPDATE cards SET pinned = :pinned WHERE id = :id")
     suspend fun setPinned(id: Long, pinned: Boolean)
 

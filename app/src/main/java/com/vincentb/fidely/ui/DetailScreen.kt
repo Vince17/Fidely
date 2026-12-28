@@ -208,6 +208,10 @@ class DetailViewModel(app: Application, savedState: SavedStateHandle) : AndroidV
         }
     }
 
+    fun setUseCount(count: Int) {
+        viewModelScope.launch { repository.setUseCount(cardId, count) }
+    }
+
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
             card.value?.let { repository.delete(it) }
@@ -389,7 +393,13 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
         )
     }
     if (showInfo && current != null) {
-        CardInfoDialog(current, numberedName ?: current.name, previousUse, onDismiss = { showInfo = false })
+        CardInfoDialog(
+            card = current,
+            name = numberedName ?: current.name,
+            previousUse = previousUse,
+            onUseCountChange = viewModel::setUseCount,
+            onDismiss = { showInfo = false }
+        )
     }
     if (confirmDelete && current != null) {
         AlertDialog(
@@ -528,7 +538,15 @@ private fun formatDate(millis: Long, locale: Locale): String {
 }
 
 @Composable
-private fun CardInfoDialog(card: LoyaltyCard, name: String, previousUse: Long?, onDismiss: () -> Unit) {
+private fun CardInfoDialog(
+    card: LoyaltyCard,
+    name: String,
+    previousUse: Long?,
+    onUseCountChange: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    // Compteur avant sa remise à zéro : permet de l'annuler tant que la fenêtre est ouverte.
+    var countBeforeReset by remember { mutableStateOf<Int?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.Info, contentDescription = null) },
@@ -538,10 +556,25 @@ private fun CardInfoDialog(card: LoyaltyCard, name: String, previousUse: Long?, 
             val resources = LocalResources.current
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 InfoRow(stringResource(R.string.info_added), formatDate(card.createdAt, locale))
-                InfoRow(
-                    stringResource(R.string.info_uses),
-                    resources.getQuantityString(R.plurals.info_uses_count, card.useCount, card.useCount)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    InfoRow(
+                        stringResource(R.string.info_uses),
+                        resources.getQuantityString(R.plurals.info_uses_count, card.useCount, card.useCount),
+                        Modifier.weight(1f)
+                    )
+                    val previousCount = countBeforeReset
+                    if (previousCount != null) {
+                        TextButton(onClick = {
+                            onUseCountChange(previousCount)
+                            countBeforeReset = null
+                        }) { Text(stringResource(R.string.undo)) }
+                    } else if (card.useCount > 0) {
+                        TextButton(onClick = {
+                            countBeforeReset = card.useCount
+                            onUseCountChange(0)
+                        }) { Text(stringResource(R.string.reset_uses)) }
+                    }
+                }
                 InfoRow(
                     stringResource(R.string.info_previous),
                     previousUse?.let { formatDate(it, locale) } ?: stringResource(R.string.info_first)
@@ -554,8 +587,8 @@ private fun CardInfoDialog(card: LoyaltyCard, name: String, previousUse: Long?, 
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
-    Column {
+private fun InfoRow(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
