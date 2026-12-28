@@ -52,6 +52,14 @@ interface CardDao {
     @Delete
     suspend fun delete(card: LoyaltyCard)
 
+    /** Ajoute des cartes importées et leurs utilisations : toutes, ou aucune en cas d'erreur. Renvoie leurs identifiants. */
+    @Transaction
+    suspend fun insertAll(cards: List<Pair<LoyaltyCard, List<CsvUse>>>): List<Long> = cards.map { (card, uses) ->
+        val id = insert(card)
+        uses.forEach { insertUse(CardUse(cardId = id, amount = it.amount, usedAt = it.usedAt)) }
+        id
+    }
+
     // ----- Cartes temporaires
 
     @Query("SELECT * FROM card_uses WHERE cardId = :cardId ORDER BY usedAt DESC, id DESC")
@@ -59,6 +67,9 @@ interface CardDao {
 
     @Query("SELECT * FROM card_uses WHERE cardId = :cardId ORDER BY usedAt DESC, id DESC LIMIT 1")
     suspend fun lastUse(cardId: Long): CardUse?
+
+    @Query("SELECT * FROM card_uses ORDER BY id")
+    suspend fun getAllUses(): List<CardUse>
 
     @Insert
     suspend fun insertUse(use: CardUse): Long

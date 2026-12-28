@@ -12,7 +12,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -156,70 +159,115 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
 
     data class ImportResult(val imported: Int, val duplicates: Int, val invalid: Int)
 
-    suspend fun exportCsv(headers: List<String>): Pair<String, Int> {
-        val cards = dao.getAll()
-        return CardsCsv.write(cards, headers) to cards.size
+    /** Écrit toutes les cartes, leur historique et leurs logos dans [out]. Renvoie le nombre de cartes. */
+    suspend fun export(out: OutputStream, headers: List<String>): Int = withContext(Dispatchers.IO) {
+        val cards = dao.getAll().map { card ->
+            card.copy(logoFile = card.logoFile?.takeIf { LogoStore.file(appContext, it).exists() })
+        }
+        val logoFiles = cards.mapNotNull { it.logoFile }.distinct()
+        CardsArchive.write(
+            out = out,
+            csv = CardsCsv.write(cards, dao.getAllUses().groupBy { it.cardId }, headers),
+            logos = logoFiles.associateWith { name -> { LogoStore.file(appContext, name).inputStream() } }
+        )
+        cards.size
     }
 
     /**
-     * Ajoute les cartes lues dans un CSV. Une carte déjà présente (même numéro) est ignorée.
-     * Les logos sont ensuite recherchés en arrière-plan, comme lors d'un ajout manuel.
+     * Ajoute les cartes lues dans un fichier. Une carte déjà dans l'application (même numéro) est ignorée.
+     *
+     * @param openArchive rouvre l'archive pour y lire les logos ; null pour un simple CSV, dont les logos sont alors
+     * recherchés en arrière-plan, comme lors d'un ajout manuel
      */
-    suspend fun importCsv(rows: List<CsvCard>): ImportResult {
-        val knownCodes = dao.getAll().map { it.code }.toMutableSet()
-        var duplicates = 0
-        var invalid = 0
-        val inserted = mutableListOf<Pair<Long, String>>()
+    suspend fun importCards(rows: List<CsvCard>, openArchive: (() -> InputStream)?): ImportResult =
+        withContext(Dispatchers.IO) {
+            val knownCodes = dao.getAll().map { it.code }.toSet()
+            // Deux cartes de l'export peuvent avoir le même numéro ; hors export complet, c'est une ligne en double.
+            val distinctRows = rows.distinctBy { if (it.createdAt != null) it else it.code }
+            val newRows = distinctRows.filterNot { it.code in knownCodes }
+            val valid = newRows.mapNotNull { row -> formatOf(row)?.let { row to it } }
 
-        for (row in rows) {
-            if (row.code in knownCodes) {
-                duplicates++
-                continue
+            val logoFiles = openArchive?.let { saveLogos(valid.map { (row, _) -> row }, it) }.orEmpty()
+            val ids = try {
+                dao.insertAll(valid.map { (row, format) -> row.toCard(format, logoFiles[row]) to row.uses })
+            } catch (e: Exception) {
+                logoFiles.values.forEach { logos.delete(it) }
+                throw e
             }
-            val format = row.format
-                ?.takeIf { BarcodeRenderer.renderExact(row.code, it, 64) != null }
-                ?: BarcodeRenderer.guessFormat(row.code)
-            if (BarcodeRenderer.renderExact(row.code, format, 64) == null) {
-                invalid++
-                continue
-            }
+            refreshWidget()
 
-            val id = dao.insert(
-                LoyaltyCard(
-                    name = row.name,
-                    code = row.code,
-                    format = format,
-                    type = row.type,
-                    total = row.total,
-                    remaining = row.remaining,
-                    expiresOn = row.expiresOn,
-                    archivedAt = row.archivedAt,
-                    currency = row.currency,
-                    customType = row.customType,
-                    pinned = row.pinned
-                )
+            // Dans une archive, une carte sans logo n'en avait pas : on n'en cherche que si le fichier manque.
+            val withoutLogo = ids.zip(valid) { id, (row, _) -> id to row }
+                .filter { (_, row) -> row !in logoFiles && (openArchive == null || row.logo != null) }
+            if (withoutLogo.isNotEmpty()) searchLogos(withoutLogo.map { (id, row) -> id to row.name })
+
+            ImportResult(
+                imported = valid.size,
+                duplicates = rows.size - newRows.size,
+                invalid = newRows.size - valid.size
             )
-            knownCodes += row.code
-            inserted += id to row.name
         }
-        refreshWidget()
 
-        if (inserted.isNotEmpty()) {
-            backgroundScope.launch {
-                for ((id, name) in inserted) {
-                    val url = runCatching { logoSearch.search(name).firstOrNull()?.imageUrl }.getOrNull() ?: continue
-                    val file = logos.saveFromUrl(url) ?: continue
-                    val card = dao.getById(id)
-                    if (card == null || card.logoFile != null) {
-                        logos.delete(file)
-                        continue
-                    }
-                    dao.update(card.copy(logoFile = file))
-                }
-                refreshWidget()
+    /** Format à donner à la carte, null si son numéro ne peut pas être dessiné. */
+    private fun formatOf(row: CsvCard): String? {
+        // Export complet : format gardé tel quel, même quand l'application le remplace par un QR code à l'affichage.
+        if (row.createdAt != null && row.format != null) {
+            return row.format.takeIf { BarcodeRenderer.render(row.code, it, 64) != null }
+        }
+        val format = row.format
+            ?.takeIf { BarcodeRenderer.renderExact(row.code, it, 64) != null }
+            ?: BarcodeRenderer.guessFormat(row.code)
+        return format.takeIf { BarcodeRenderer.renderExact(row.code, it, 64) != null }
+    }
+
+    /** Copie les logos de l'archive ; un fichier par carte, car supprimer une carte supprime son logo. */
+    private fun saveLogos(rows: List<CsvCard>, openArchive: () -> InputStream): Map<CsvCard, String> {
+        val rowsByLogo = rows.filter { it.logo != null }.groupBy { it.logo.orEmpty() }
+        if (rowsByLogo.isEmpty()) return emptyMap()
+        val saved = mutableMapOf<CsvCard, String>()
+        // Archive abîmée : on garde les cartes et les logos déjà lus.
+        runCatching {
+            CardsArchive.readLogos(openArchive(), rowsByLogo.keys) { name, bytes ->
+                rowsByLogo[name].orEmpty().forEach { row -> logos.saveBytes(bytes)?.let { saved[row] = it } }
             }
         }
-        return ImportResult(inserted.size, duplicates, invalid)
+        return saved
+    }
+
+    private fun CsvCard.toCard(format: String, logoFile: String?) = LoyaltyCard(
+        name = name,
+        code = code,
+        format = format,
+        logoFile = logoFile,
+        createdAt = createdAt ?: System.currentTimeMillis(),
+        useCount = useCount,
+        lastUsedAt = lastUsedAt,
+        type = type,
+        total = total,
+        remaining = remaining,
+        expiresOn = expiresOn,
+        archivedAt = archivedAt,
+        keepExpired = keepExpired,
+        currency = currency,
+        customType = customType,
+        pinned = pinned
+    )
+
+    /** Cherche en arrière-plan le logo de cartes importées (identifiant et nom). */
+    private fun searchLogos(cards: List<Pair<Long, String>>) {
+        backgroundScope.launch {
+            for ((id, name) in cards) {
+                val url = runCatching { logoSearch.search(name).firstOrNull()?.imageUrl }.getOrNull() ?: continue
+                val file = logos.saveFromUrl(url) ?: continue
+                val card = dao.getById(id)
+                if (card == null || card.logoFile != null) {
+                    logos.delete(file)
+                    continue
+                }
+                dao.update(card.copy(logoFile = file))
+            }
+            refreshWidget()
+        }
     }
 
     suspend fun delete(card: LoyaltyCard) {

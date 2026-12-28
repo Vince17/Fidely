@@ -229,7 +229,7 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
         _importing.value = true
         viewModelScope.launch {
             try {
-                val result = importCsv(getApplication(), uri)
+                val result = importCards(getApplication(), uri)
                 _messages.send { result.text(it) }
             } finally {
                 _importing.value = false
@@ -322,7 +322,7 @@ fun HomeScreen(
             EmptyHome(
                 importing = importing,
                 onAdd = { onAdd(false) },
-                onImport = { importLauncher.launch(CSV_IMPORT_MIME_TYPES) },
+                onImport = { importLauncher.launch(IMPORT_MIME_TYPES) },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)

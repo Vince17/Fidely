@@ -4,6 +4,7 @@ import android.content.res.Resources
 import android.net.Uri
 import com.vincentb.fidely.CardsApp
 import com.vincentb.fidely.R
+import com.vincentb.fidely.data.CardsArchive
 import com.vincentb.fidely.data.CardsCsv
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,29 +13,31 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 
-/** Selon l'appli d'origine, un CSV peut être déclaré en texte, en CSV ou en binaire. */
-val CSV_IMPORT_MIME_TYPES = arrayOf(
+/** Archive ZIP ou CSV ; selon l'appli d'origine, le fichier peut être déclaré autrement (texte, binaire…). */
+val IMPORT_MIME_TYPES = arrayOf(
+    "application/zip",
+    "application/x-zip-compressed",
     "text/*",
     "application/csv",
     "application/vnd.ms-excel",
     "application/octet-stream"
 )
 
-/** Lit le CSV pointé par [uri] et importe ses cartes ; renvoie le message à afficher. */
-suspend fun importCsv(app: CardsApp, uri: Uri): DataMessage {
-    val rows = runCatching {
-        withContext(Dispatchers.IO) {
-            val bytes = app.contentResolver.openInputStream(uri)
-                ?.use { it.readBytes() } ?: error("Flux indisponible")
-            CardsCsv.read(decode(bytes))
-        }
-    }.getOrNull()
-    return when {
-        rows == null -> DataMessage.ImportFailed
-        rows.isEmpty() -> DataMessage.ImportEmpty
-        else -> DataMessage.Imported(app.repository.importCsv(rows))
+/** Lit l'export (ZIP ou CSV) pointé par [uri] et importe ses cartes ; renvoie le message à afficher. */
+suspend fun importCards(app: CardsApp, uri: Uri): DataMessage = runCatching {
+    val open = { app.contentResolver.openInputStream(uri) ?: error("Flux indisponible") }
+    val (rows, isZip) = withContext(Dispatchers.IO) {
+        val start = ByteArray(4)
+        val isZip = open().use { it.read(start) == start.size } && CardsArchive.isZip(start)
+        val csv = if (isZip) CardsArchive.readCsv(open()) else open().use { it.readBytes() }
+        csv?.let { CardsCsv.read(decode(it)) }.orEmpty() to isZip
     }
-}
+    if (rows.isEmpty()) {
+        DataMessage.ImportEmpty
+    } else {
+        DataMessage.Imported(app.repository.importCards(rows, open.takeIf { isZip }))
+    }
+}.getOrElse { DataMessage.ImportFailed }
 
 /** UTF-8 si le fichier en est, sinon Windows-1252 (fichier réenregistré par Excel « CSV point-virgule »). */
 private fun decode(bytes: ByteArray): String = try {

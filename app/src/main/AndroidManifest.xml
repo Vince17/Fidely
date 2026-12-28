@@ -9,9 +9,12 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
+    <!-- Pas de sauvegarde Google : les cartes restent sur le téléphone, l'export ZIP sert à les transférer. -->
     <application
         android:name=".CardsApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:localeConfig="@xml/locales_config"
         tools:targetApi="33"
