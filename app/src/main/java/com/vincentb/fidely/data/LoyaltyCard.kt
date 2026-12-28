@@ -5,7 +5,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * Une carte de fidélité.
+ * Une carte de fidélité, ou une carte / un billet temporaire quand [type] est renseigné.
  *
  * @param code    contenu brut du QR code / code-barres scanné
  * @param format  nom du format ZXing (QR_CODE, EAN_13, CODE_128…) pour pouvoir le redessiner à l'identique
@@ -13,6 +13,14 @@ import androidx.room.PrimaryKey
  * @param createdAt date d'ajout dans l'application (ms)
  * @param useCount  nombre de fois où la carte a été ouverte
  * @param lastUsedAt date de la dernière consultation (ms), null si jamais ouverte
+ * @param type       type de carte temporaire, null pour une carte de fidélité
+ * @param total      montant initial en centimes ou nombre d'utilisations, null si non renseigné
+ * @param remaining  ce qu'il reste de [total]
+ * @param expiresOn  dernier jour de validité (jours depuis 1970), null si non renseigné
+ * @param archivedAt date d'archivage (ms), null si la carte est active
+ * @param currency   devise du montant (code ISO), null = euro ou sans montant
+ * @param customType type saisi librement quand [type] vaut [TemporaryType.OTHER]
+ * @param keepExpired carte expirée puis restaurée à la main : ne plus l'archiver automatiquement
  */
 @Entity(tableName = "cards")
 data class LoyaltyCard(
@@ -23,5 +31,13 @@ data class LoyaltyCard(
     val logoFile: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "0") val useCount: Int = 0,
-    val lastUsedAt: Long? = null
+    val lastUsedAt: Long? = null,
+    val type: TemporaryType? = null,
+    val total: Long? = null,
+    val remaining: Long? = null,
+    val expiresOn: Long? = null,
+    val archivedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val keepExpired: Boolean = false,
+    val currency: String? = null,
+    val customType: String? = null
 )

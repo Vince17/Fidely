@@ -49,6 +49,7 @@ import com.vincentb.fidely.R
 import com.vincentb.fidely.data.AppDatabase
 import com.vincentb.fidely.data.LoyaltyCard
 import com.vincentb.fidely.data.comparatorFor
+import com.vincentb.fidely.data.numberedNames
 import com.vincentb.fidely.logo.CardColors
 import com.vincentb.fidely.logo.LogoColors
 import com.vincentb.fidely.logo.LogoStore
@@ -69,8 +70,18 @@ private val TILE_GAP = 3.dp
 
 private val CardIdKey = ActionParameters.Key<Long>(MainActivity.EXTRA_CARD_ID)
 
-/** [brandColor] : couleur de la carte (ARGB) ; null = option « couleur du logo » désactivée (carte grise). */
-private data class WidgetTile(val id: Long, val name: String, val logo: Bitmap?, val brandColor: Int?)
+/**
+ * [brandColor] : couleur de la carte (ARGB) ; null = option « couleur du logo » désactivée (carte grise).
+ *
+ * [label] : nom affiché, numéroté si plusieurs cartes portent le même ; [name] sert aux initiales et à la couleur.
+ */
+private data class WidgetTile(
+    val id: Long,
+    val name: String,
+    val label: String,
+    val logo: Bitmap?,
+    val brandColor: Int?
+)
 
 /** Apparence du widget, tirée des paramètres (modifiables via l'écran de configuration du widget). */
 private data class WidgetStyle(val background: Color, val columns: Int, val showNames: Boolean, val textColor: Color)
@@ -86,14 +97,14 @@ class LoyaltyWidget : GlanceAppWidget() {
         val emptyText = context.getString(R.string.widget_empty)
         // Premier affichage prêt avant la composition, pour éviter un widget vide.
         val firstSettings = repository.settings.value
-        val firstCards = withContext(Dispatchers.IO) { dao.getAll() }
+        val firstCards = withContext(Dispatchers.IO) { dao.getLoyaltyCards() }
         val firstTiles = loadTiles(context, firstCards, firstSettings)
 
         provideContent {
             // Réglages et cartes sont observés : tant que la session du widget est active, Glance
             // ne rappelle pas provideGlance ; lire les valeurs ici garde l'affichage à jour.
             val settings by repository.settings.collectAsState()
-            val cardsFlow = remember { dao.observeAll() }
+            val cardsFlow = remember { dao.observeLoyaltyCards() }
             val cards by cardsFlow.collectAsState(initial = firstCards)
             val tiles by produceState(
                 initialValue = firstTiles,
@@ -111,6 +122,7 @@ class LoyaltyWidget : GlanceAppWidget() {
 
 private suspend fun loadTiles(context: Context, cards: List<LoyaltyCard>, settings: AppSettings): List<WidgetTile> =
     withContext(Dispatchers.IO) {
+        val names = cards.numberedNames()
         cards
             .sortedWith(comparatorFor(settings.widgetSort))
             .let { if (settings.widgetMaxCards > 0) it.take(settings.widgetMaxCards) else it }
@@ -120,6 +132,7 @@ private suspend fun loadTiles(context: Context, cards: List<LoyaltyCard>, settin
                 WidgetTile(
                     id = card.id,
                     name = card.name,
+                    label = names[card.id] ?: card.name,
                     logo = logo,
                     brandColor = when {
                         !settings.logoBackground -> null
@@ -230,7 +243,7 @@ private fun TileContent(tile: WidgetTile, style: WidgetStyle, height: Dp, width:
                 if (tile.logo != null) {
                     Image(
                         provider = ImageProvider(tile.logo),
-                        contentDescription = tile.name,
+                        contentDescription = tile.label,
                         contentScale = ContentScale.Fit,
                         modifier = GlanceModifier.fillMaxSize()
                     )
@@ -248,7 +261,7 @@ private fun TileContent(tile: WidgetTile, style: WidgetStyle, height: Dp, width:
             }
             if (style.showNames) {
                 Text(
-                    text = tile.name,
+                    text = tile.label,
                     maxLines = 1,
                     style = TextStyle(
                         color = ColorProvider(onCard),

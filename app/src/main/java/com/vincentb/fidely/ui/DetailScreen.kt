@@ -11,6 +11,7 @@ import android.graphics.Bitmap
 import android.text.format.DateFormat
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -18,6 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +50,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +61,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -87,17 +95,24 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vincentb.fidely.CardsApp
 import com.vincentb.fidely.R
 import com.vincentb.fidely.barcode.BarcodeRenderer
+import com.vincentb.fidely.data.CardUse
 import com.vincentb.fidely.data.LoyaltyCard
+import com.vincentb.fidely.data.hasBalance
+import com.vincentb.fidely.data.isArchived
+import com.vincentb.fidely.data.isTemporary
+import com.vincentb.fidely.data.numberedNames
 import com.vincentb.fidely.logo.CardColors
 import com.vincentb.fidely.logo.LogoColors
 import com.vincentb.fidely.settings.AppSettings
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -137,6 +152,53 @@ class DetailViewModel(app: Application, savedState: SavedStateHandle) : AndroidV
         }
     }
 
+    /** Nom numéroté si d'autres cartes portent le même, null sinon. */
+    val numberedName: StateFlow<String?> = repository.observeAll()
+        .map { it.numberedNames()[cardId] }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Utilisations d'une carte temporaire, les plus récentes d'abord. */
+    val uses: StateFlow<List<CardUse>> = repository.observeUses(cardId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Message à afficher, avec l'action qui annule ce qui vient d'être fait (null : rien à annuler). */
+    data class Message(@StringRes val text: Int, val undo: (() -> Unit)? = null)
+
+    private val _messages = Channel<Message>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
+    /** Décompte [amount] centimes, entrées ou trajets. */
+    fun use(amount: Long) {
+        viewModelScope.launch {
+            if (!repository.use(cardId, amount)) return@launch
+            val empty = repository.getById(cardId)?.remaining == 0L
+            _messages.send(
+                Message(if (empty) R.string.used_and_archived else R.string.use_saved) {
+                    viewModelScope.launch { repository.undoLastUse(cardId) }
+                }
+            )
+        }
+    }
+
+    /** Billet à usage unique : une entrée s'il en a le compte, sinon simple archivage. */
+    fun useOne() {
+        if (card.value?.total != null) use(1) else archive(R.string.used_and_archived)
+    }
+
+    fun archive(@StringRes message: Int = R.string.card_archived) {
+        viewModelScope.launch {
+            repository.archive(cardId)
+            _messages.send(Message(message) { viewModelScope.launch { repository.restore(cardId) } })
+        }
+    }
+
+    fun restore() {
+        viewModelScope.launch {
+            val undone = repository.restore(cardId)
+            _messages.send(Message(if (undone) R.string.restored_use_undone else R.string.restored))
+        }
+    }
+
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
             card.value?.let { repository.delete(it) }
@@ -154,6 +216,22 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
     val logoColor by viewModel.logoColor.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
+    var enterAmount by rememberSaveable { mutableStateOf(false) }
+    val numberedName by viewModel.numberedName.collectAsStateWithLifecycle()
+    val uses by viewModel.uses.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+
+    LaunchedEffect(Unit) {
+        viewModel.messages.collect { message ->
+            val result = snackbar.showSnackbar(
+                message = resources.getString(message.text),
+                actionLabel = message.undo?.let { resources.getString(R.string.undo) },
+                duration = if (message.undo != null) SnackbarDuration.Long else SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) message.undo?.invoke()
+        }
+    }
 
     // Luminosité à fond tant que cet écran est affiché (pour que la caisse lise bien le code).
     if (settings.maxBrightness) FullBrightnessWhileVisible()
@@ -190,6 +268,7 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
     Scaffold(
         containerColor = background,
         contentColor = contentColor,
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -212,6 +291,15 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
                         IconButton(onClick = { onEdit(c.id) }) {
                             Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit))
                         }
+                        // Un billet à usage unique a déjà « Marquer comme utilisé ».
+                        if (c.hasBalance && !c.isArchived) {
+                            IconButton(onClick = { viewModel.archive() }) {
+                                Icon(
+                                    painterResource(R.drawable.ic_archive),
+                                    contentDescription = stringResource(R.string.archive)
+                                )
+                            }
+                        }
                         IconButton(onClick = { confirmDelete = true }) {
                             Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete))
                         }
@@ -221,14 +309,44 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
         }
     ) { padding ->
         val c = card
-        if (c != null) {
+        if (c != null && c.isTemporary) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                Column(
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        // Le panneau touche le bas de l'écran quand tout tient, et suit le contenu sinon.
+                        .heightIn(min = maxHeight)
+                ) {
+                    DetailContent(
+                        card = c,
+                        name = numberedName ?: c.name,
+                        landscapeFullscreen = settings.landscapeFullscreen,
+                        onBarcodeClick = { fullscreenRequested = true },
+                        compact = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = padding.calculateTopPadding())
+                    )
+                    TemporaryPanel(
+                        card = c,
+                        uses = uses,
+                        onUseAmount = { enterAmount = true },
+                        onUseOne = viewModel::useOne,
+                        onRestore = viewModel::restore
+                    )
+                }
+            }
+        } else if (c != null) {
             DetailContent(
                 card = c,
+                name = numberedName ?: c.name,
                 landscapeFullscreen = settings.landscapeFullscreen,
                 onBarcodeClick = { fullscreenRequested = true },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .verticalScroll(rememberScrollState())
             )
         } else {
             Box(
@@ -240,14 +358,28 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
     }
 
     val current = card
+    if (enterAmount && current != null) {
+        UseAmountSheet(
+            card = current,
+            name = numberedName ?: current.name,
+            onUse = {
+                enterAmount = false
+                viewModel.use(it)
+            },
+            onDismiss = { enterAmount = false }
+        )
+    }
     if (showInfo && current != null) {
-        CardInfoDialog(current, previousUse, onDismiss = { showInfo = false })
+        CardInfoDialog(current, numberedName ?: current.name, previousUse, onDismiss = { showInfo = false })
     }
     if (confirmDelete && current != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.delete_title)) },
-            text = { Text(stringResource(R.string.delete_message, current.name)) },
+            text = {
+                val message = if (current.isTemporary) R.string.delete_message_temporary else R.string.delete_message
+                Text(stringResource(message, numberedName ?: current.name))
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -264,9 +396,11 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
 @Composable
 private fun DetailContent(
     card: LoyaltyCard,
+    name: String,
     landscapeFullscreen: Boolean,
     onBarcodeClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     val bitmap by produceState<Bitmap?>(initialValue = null, card.code, card.format) {
         val rendered = withContext(Dispatchers.Default) { BarcodeRenderer.render(card.code, card.format) }
@@ -274,9 +408,7 @@ private fun DetailContent(
     }
 
     Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 8.dp),
+        modifier = modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -288,13 +420,13 @@ private fun DetailContent(
             LogoImage(
                 card,
                 Modifier
-                    .size(width = 200.dp, height = 110.dp)
+                    .size(width = if (compact) 150.dp else 200.dp, height = if (compact) 80.dp else 110.dp)
                     .padding(12.dp)
             )
         }
 
         Text(
-            card.name,
+            name,
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center
         )
@@ -305,7 +437,8 @@ private fun DetailContent(
             shadowElevation = 4.dp,
             onClick = onBarcodeClick,
             modifier = Modifier
-                .widthIn(max = 420.dp)
+                // Avec le panneau en dessous, un code carré ne doit pas prendre tout l'écran.
+                .widthIn(max = if (compact && bitmap?.isSquare() == true) 260.dp else 420.dp)
                 .fillMaxWidth()
         ) {
             val bmp = bitmap
@@ -339,6 +472,8 @@ private fun DetailContent(
         )
     }
 }
+
+private fun Bitmap.isSquare(): Boolean = height > width / 2
 
 /** Numéro de la carte, suivi d'un bouton discret pour le copier. */
 @Composable
@@ -374,11 +509,11 @@ private fun formatDate(millis: Long, locale: Locale): String {
 }
 
 @Composable
-private fun CardInfoDialog(card: LoyaltyCard, previousUse: Long?, onDismiss: () -> Unit) {
+private fun CardInfoDialog(card: LoyaltyCard, name: String, previousUse: Long?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.Info, contentDescription = null) },
-        title = { Text(card.name, textAlign = TextAlign.Center) },
+        title = { Text(name, textAlign = TextAlign.Center) },
         text = {
             val locale = LocalConfiguration.current.locales[0]
             val resources = LocalResources.current

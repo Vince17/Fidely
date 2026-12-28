@@ -13,12 +13,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,8 +36,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,25 +52,40 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,12 +95,17 @@ import coil.compose.AsyncImage
 import com.vincentb.fidely.BuildConfig
 import com.vincentb.fidely.R
 import com.vincentb.fidely.barcode.BarcodeRenderer
+import com.vincentb.fidely.data.BalanceUnit
+import com.vincentb.fidely.data.CURRENCIES
+import com.vincentb.fidely.data.TemporaryType
 import com.vincentb.fidely.logo.LogoChoice
 import com.vincentb.fidely.logo.LogoKind
 import com.vincentb.fidely.logo.LogoStore
 import com.vincentb.fidely.scan.ScannerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Currency
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -187,6 +218,9 @@ private fun FormStep(state: EditUiState, viewModel: EditViewModel, onBack: () ->
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                // Le montant est au milieu du formulaire : sans cela, le clavier le recouvrirait.
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -198,10 +232,16 @@ private fun FormStep(state: EditUiState, viewModel: EditViewModel, onBack: () ->
                 onEnterManually = { viewModel.changeCode(manual = true) }
             )
 
+            KindSelector(temporary = state.temporary, onSelect = viewModel::setTemporary)
+
             OutlinedTextField(
                 value = state.name,
                 onValueChange = viewModel::onNameChange,
-                label = { Text(stringResource(R.string.store_name_label)) },
+                label = {
+                    Text(
+                        stringResource(if (state.temporary) R.string.ticket_name_label else R.string.store_name_label)
+                    )
+                },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(
@@ -210,6 +250,8 @@ private fun FormStep(state: EditUiState, viewModel: EditViewModel, onBack: () ->
                 ),
                 keyboardActions = KeyboardActions(onDone = { viewModel.save() })
             )
+
+            if (state.temporary) TemporaryFields(state, viewModel)
 
             Text(stringResource(R.string.logo_label), style = MaterialTheme.typography.titleMedium)
             if (state.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -240,12 +282,195 @@ private fun FormStep(state: EditUiState, viewModel: EditViewModel, onBack: () ->
 
             Button(
                 onClick = viewModel::save,
-                enabled = state.name.isNotBlank() && !state.saving,
+                enabled = state.name.isNotBlank() && !state.saving && !state.totalInvalid,
                 modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(if (state.saving) R.string.saving else R.string.save)) }
         }
     }
 }
+
+/** Carte de fidélité ou carte temporaire. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun KindSelector(temporary: Boolean, onSelect: (Boolean) -> Unit) {
+    val options = listOf(false to R.string.kind_loyalty, true to R.string.kind_temporary)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = temporary == value,
+                onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size)
+            ) { Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+}
+
+/** Champs d'une carte temporaire : type, puis montant (ou nombre) et expiration, tous deux facultatifs. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TemporaryFields(state: EditUiState, viewModel: EditViewModel) {
+    Column {
+        Text(stringResource(R.string.type_label), style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TemporaryType.entries.forEach { type ->
+                FilterChip(
+                    selected = type == state.type,
+                    onClick = { viewModel.setType(type) },
+                    label = { Text(stringResource(type.label)) }
+                )
+            }
+        }
+    }
+
+    if (state.type == TemporaryType.OTHER) {
+        OutlinedTextField(
+            value = state.customType,
+            onValueChange = viewModel::setCustomType,
+            label = { Text(stringResource(R.string.custom_type_label)) },
+            supportingText = { Text(stringResource(R.string.optional)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Done
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+    val isAmount = state.type.unit == BalanceUnit.AMOUNT
+    OutlinedTextField(
+        value = state.total,
+        onValueChange = viewModel::setTotal,
+        label = {
+            Text(
+                stringResource(
+                    when (state.type.unit) {
+                        BalanceUnit.AMOUNT -> R.string.total_amount
+                        BalanceUnit.ENTRIES -> R.string.total_entries
+                        BalanceUnit.TRIPS -> R.string.total_trips
+                        BalanceUnit.USES -> R.string.total_uses
+                    }
+                )
+            )
+        },
+        singleLine = true,
+        trailingIcon = if (isAmount) {
+            { CurrencyPicker(state.currency, viewModel::setCurrency) }
+        } else {
+            null
+        },
+        isError = state.totalInvalid,
+        supportingText = {
+            Text(
+                stringResource(
+                    when {
+                        !state.totalInvalid -> R.string.optional
+                        isAmount -> R.string.amount_invalid
+                        else -> R.string.count_invalid
+                    }
+                )
+            )
+        },
+        keyboardOptions = KeyboardOptions(
+            keyboardType = if (isAmount) KeyboardType.Decimal else KeyboardType.Number,
+            imeAction = ImeAction.Done
+        ),
+        modifier = Modifier.fillMaxWidth()
+    )
+
+    ExpiryField(state.expiresOn, viewModel::setExpiresOn)
+}
+
+/** Devise du montant, en bout de champ : son symbole, et la liste au toucher. */
+@Composable
+private fun CurrencyPicker(selected: String, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val locale = LocalConfiguration.current.locales[0]
+    val description = stringResource(R.string.currency_desc, Currency.getInstance(selected).getDisplayName(locale))
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = description }) {
+            Text(currencySymbol(selected, locale), style = MaterialTheme.typography.titleMedium)
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            CURRENCIES.forEach { code ->
+                DropdownMenuItem(
+                    text = { Text(currencyName(code, locale)) },
+                    trailingIcon = { Text(currencySymbol(code, locale)) },
+                    onClick = {
+                        onSelect(code)
+                        open = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+private fun currencyName(code: String, locale: Locale): String =
+    Currency.getInstance(code).getDisplayName(locale).replaceFirstChar { it.titlecase(locale) }
+
+/** Date choisie dans un calendrier ; la croix l'efface. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExpiryField(day: Long?, onChange: (Long?) -> Unit) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val locale = LocalConfiguration.current.locales[0]
+    Box {
+        OutlinedTextField(
+            value = day?.let { formatDay(it, locale) }.orEmpty(),
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(stringResource(R.string.expiry_label)) },
+            supportingText = { Text(stringResource(R.string.optional)) },
+            singleLine = true,
+            trailingIcon = { Icon(painterResource(R.drawable.ic_calendar), contentDescription = null) },
+            modifier = Modifier
+                .fillMaxWidth()
+                // Remplacé par le bouton posé dessus, seul élément à annoncer.
+                .clearAndSetSemantics {}
+        )
+        // Un champ en lecture seule garde les appuis pour lui : ce calque ouvre le calendrier.
+        val label = stringResource(R.string.expiry_label)
+        val value = day?.let { formatDay(it, locale) } ?: stringResource(R.string.optional)
+        Box(
+            Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(4.dp))
+                .clickable(role = Role.Button) { picking = true }
+                .semantics { contentDescription = "$label : $value" }
+        )
+        if (day != null) {
+            IconButton(
+                onClick = { onChange(null) },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 12.dp, end = 40.dp)
+            ) { Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.expiry_clear)) }
+        }
+    }
+    if (picking) {
+        // Le calendrier Material compte en millisecondes UTC.
+        val picker = rememberDatePickerState(initialSelectedDateMillis = day?.let { it * DAY_MS })
+        DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                TextButton(
+                    enabled = picker.selectedDateMillis != null,
+                    onClick = {
+                        onChange(picker.selectedDateMillis?.let { Math.floorDiv(it, DAY_MS) })
+                        picking = false
+                    }
+                ) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) }
+            }
+        ) { DatePicker(picker) }
+    }
+}
+
+private const val DAY_MS = 86_400_000L
 
 @Composable
 private fun CodePreview(code: String, format: String, onRescan: () -> Unit, onEnterManually: () -> Unit) {

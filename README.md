@@ -17,6 +17,20 @@ Application Android (Kotlin, Jetpack Compose) pour ranger ses cartes de fidélit
 - **Widget d'accueil** « Mes cartes » : mosaïque de **5 colonnes**, défilement vertical pour voir les autres cartes,
   un toucher ouvre directement la carte. Il se met à jour tout seul quand vous ajoutez, modifiez ou supprimez une carte.
 
+### Cartes et billets temporaires
+
+Chèques cadeaux, places de cinéma, festivals, musées, transports… Les onglets « Toutes », «
+Fidélité » et
+« Temporaires » apparaissent sur l'accueil dès la première carte temporaire.
+
+- Montant dans la devise de son choix (ou nombre d'entrées, de trajets) et date d'expiration, tous
+  deux facultatifs.
+- Type « Autre » à préciser librement.
+- Utilisations partielles avec solde restant, historique et annulation.
+- Archivage automatique d'une carte épuisée, ou le lendemain de son expiration ; restauration
+  possible.
+- Absentes du widget, qui reste réservé aux cartes de fidélité.
+
 ## Le widget
 
 Ajout : appui long sur l'écran d'accueil → Widgets → « Cartes de fidélité » → « Mes cartes ».
