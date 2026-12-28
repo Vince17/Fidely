@@ -27,8 +27,10 @@ object CardsArchive {
             zip.write(csv.toByteArray(Charsets.UTF_8))
             zip.closeEntry()
             logos.forEach { (name, open) ->
+                // Lu avant d'ouvrir l'entrée : un logo illisible ne laisse pas d'entrée vide dans l'archive.
+                val bytes = open().use { it.readBytes() }
                 zip.putNextEntry(ZipEntry(LOGO_DIR + name))
-                open().use { it.copyTo(zip) }
+                zip.write(bytes)
                 zip.closeEntry()
             }
         }
