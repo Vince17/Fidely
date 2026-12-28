@@ -88,6 +88,7 @@ import com.vincentb.fidely.data.CardRepository
 import com.vincentb.fidely.settings.ACCENT_TONES
 import com.vincentb.fidely.settings.AccentColor
 import com.vincentb.fidely.settings.AppSettings
+import com.vincentb.fidely.settings.HomeTab
 import com.vincentb.fidely.settings.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -328,6 +329,22 @@ fun SettingsScreen(
             // ---------- Accueil
             HorizontalDivider(Modifier.padding(top = 8.dp))
             SectionTitle(stringResource(R.string.section_home))
+
+            SettingLabel(stringResource(R.string.home_tab), supporting = stringResource(R.string.home_tab_hint))
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            ) {
+                HomeTab.entries.forEachIndexed { index, tab ->
+                    SegmentedButton(
+                        selected = settings.homeTab == tab,
+                        onClick = { update { it.copy(homeTab = tab) } },
+                        shape = SegmentedButtonDefaults.itemShape(index, HomeTab.entries.size),
+                        icon = {}
+                    ) { Text(stringResource(tab.label), maxLines = 1) }
+                }
+            }
 
             SettingLabel(stringResource(R.string.columns), supporting = stringResource(R.string.columns_hint))
             SingleChoiceSegmentedButtonRow(

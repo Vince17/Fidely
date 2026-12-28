@@ -34,6 +34,13 @@ enum class CardSort(@StringRes val label: Int, @DrawableRes val icon: Int) {
     RECENT(R.string.sort_recent, R.drawable.ic_sort_recent)
 }
 
+/** Onglets de l'accueil. Les noms sont enregistrés dans les préférences. */
+enum class HomeTab(@StringRes val label: Int) {
+    ALL(R.string.tab_all),
+    LOYALTY(R.string.tab_loyalty),
+    TEMPORARY(R.string.tab_temporary)
+}
+
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val accent: AccentColor = AccentColor.DYNAMIC,
@@ -41,6 +48,8 @@ data class AppSettings(
     val customColor: Int = 0xFF0E7490.toInt(),
     /** Nuance choisie dans le nuancier Fidely (vert, orange, rouge) : index du ton, voir [ACCENT_TONES]. */
     val accentTone: Int = DEFAULT_ACCENT_TONE,
+    /** Onglet affiché à l'ouverture de l'accueil. */
+    val homeTab: HomeTab = HomeTab.ALL,
     /** Nombre de cartes par ligne sur l'accueil ; 0 = automatique selon la largeur de l'écran. */
     val columns: Int = 0,
     val showCardNames: Boolean = true,
@@ -89,6 +98,7 @@ class SettingsRepository(context: Context) {
             putString(KEY_ACCENT, updated.accent.name)
             putInt(KEY_CUSTOM_COLOR, updated.customColor)
             putInt(KEY_ACCENT_TONE, updated.accentTone)
+            putString(KEY_HOME_TAB, updated.homeTab.name)
             putInt(KEY_COLUMNS, updated.columns)
             putBoolean(KEY_NAMES, updated.showCardNames)
             putBoolean(KEY_BRIGHTNESS, updated.maxBrightness)
@@ -116,6 +126,7 @@ class SettingsRepository(context: Context) {
             customColor = prefs.getInt(KEY_CUSTOM_COLOR, defaults.customColor),
             accentTone = prefs.getInt(KEY_ACCENT_TONE, defaults.accentTone)
                 .let { if (it in ACCENT_TONES) it else DEFAULT_ACCENT_TONE },
+            homeTab = enumOrDefault(prefs.getString(KEY_HOME_TAB, null), defaults.homeTab),
             columns = prefs.getInt(KEY_COLUMNS, defaults.columns),
             showCardNames = prefs.getBoolean(KEY_NAMES, defaults.showCardNames),
             maxBrightness = prefs.getBoolean(KEY_BRIGHTNESS, defaults.maxBrightness),
@@ -142,6 +153,7 @@ class SettingsRepository(context: Context) {
         const val KEY_ACCENT_TONE = "accent_tone"
         const val KEY_LOGO_BG = "logo_background"
         const val KEY_LANDSCAPE_FULLSCREEN = "landscape_fullscreen"
+        const val KEY_HOME_TAB = "home_tab"
         const val KEY_COLUMNS = "columns"
         const val KEY_NAMES = "show_names"
         const val KEY_BRIGHTNESS = "max_brightness"

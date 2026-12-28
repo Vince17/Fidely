@@ -212,6 +212,8 @@
     <string name="language_hint">Your card names and numbers are not translated.</string>
 
     <string name="section_home">Home</string>
+    <string name="home_tab">Cards shown on opening</string>
+    <string name="home_tab_hint">The home tabs appear with your first temporary card.</string>
     <string name="columns">Cards per row</string>
     <string name="columns_hint">“Auto” adapts to the screen width.</string>
     <string name="columns_auto">Auto</string>

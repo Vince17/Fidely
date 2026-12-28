@@ -30,6 +30,7 @@ Application Android (Kotlin, Jetpack Compose) pour ranger ses cartes de fidélit
 Chèques cadeaux, places de cinéma, festivals, musées, transports… Les onglets « Toutes », «
 Fidélité » et
 « Temporaires » apparaissent sur l'accueil dès la première carte temporaire.
+L'onglet affiché à l'ouverture se choisit dans les paramètres.
 
 - Montant dans la devise de son choix (ou nombre d'entrées, de trajets) et date d'expiration, tous
   deux facultatifs.
