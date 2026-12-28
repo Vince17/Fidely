@@ -97,6 +97,7 @@ import com.vincentb.fidely.data.isTemporary
 import com.vincentb.fidely.data.numberedNames
 import com.vincentb.fidely.settings.AppSettings
 import com.vincentb.fidely.settings.CardSort
+import com.vincentb.fidely.settings.HomeTab
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -104,22 +105,25 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.Normalizer
 import java.util.Locale
 
-enum class HomeTab(@StringRes val label: Int) {
-    ALL(R.string.tab_all),
-    LOYALTY(R.string.tab_loyalty),
-    TEMPORARY(R.string.tab_temporary)
-}
-
 /** Filtre de l'onglet « Temporaires » : un type, ou un type saisi librement ([custom]). */
 data class TypeFilter(val type: TemporaryType, val custom: String?) {
     /** Identifiant, insensible à la casse et aux accents pour regrouper les saisies voisines. */
     val key: String get() = "${type.name}/${custom.orEmpty().searchKey()}"
+}
+
+private fun LoyaltyCard.isIn(tab: HomeTab): Boolean = when (tab) {
+    HomeTab.ALL -> true
+    HomeTab.LOYALTY -> !isTemporary
+    HomeTab.TEMPORARY -> isTemporary
 }
 
 private val LoyaltyCard.typeFilter: TypeFilter? get() = type?.let { TypeFilter(it, customType) }
@@ -155,14 +159,24 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
     val state: StateFlow<HomeUiState> = combine(
         (app as CardsApp).repository.observeAll(),
         query,
-        savedState.getStateFlow(KEY_TAB, HomeTab.ALL.name),
+        // Null tant qu'aucun onglet n'a été touché : l'onglet choisi dans les paramètres s'applique.
+        savedState.getStateFlow<String?>(KEY_TAB, null),
         savedState.getStateFlow<String?>(KEY_TYPE, null),
         settingsRepository.settings
     ) { all, q, tabName, typeName, settings ->
         val needle = q.searchKey()
         val hasTemporary = all.any { it.isTemporary }
-        val tab = if (hasTemporary) HomeTab.valueOf(tabName) else HomeTab.ALL
         val active = all.filterNot { it.isArchived }
+        val tab = when {
+            !hasTemporary -> HomeTab.ALL
+
+            tabName != null -> HomeTab.valueOf(tabName)
+
+            // Sans carte à y montrer, l'onglet des paramètres ouvrirait l'application sur une liste vide.
+            active.any { it.isIn(settings.homeTab) } -> settings.homeTab
+
+            else -> HomeTab.ALL
+        }
         val names = all.numberedNames()
         val types = active.mapNotNull { it.typeFilter }
             .distinctBy { it.key }
@@ -174,16 +188,8 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
             loaded = true,
             totalCount = all.size,
             cards = active
-                .filter {
-                    when (tab) {
-                        HomeTab.ALL -> true
-
-                        HomeTab.LOYALTY -> !it.isTemporary
-
-                        HomeTab.TEMPORARY ->
-                            it.isTemporary && (typeFilter == null || it.typeFilter?.key == typeFilter.key)
-                    }
-                }
+                .filter { it.isIn(tab) }
+                .filter { tab != HomeTab.TEMPORARY || typeFilter == null || it.typeFilter?.key == typeFilter.key }
                 .filter { needle.isEmpty() || (names[it.id] ?: it.name).searchKey().contains(needle) }
                 // Épinglées d'abord, ici et non dans comparatorFor() : le widget garde son ordre.
                 .sortedWith(compareByDescending<LoyaltyCard> { it.pinned }.then(order)),
@@ -197,6 +203,14 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
             settings = settings
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
+
+    init {
+        // Un nouveau choix dans les paramètres prend effet tout de suite, même si un onglet avait été touché.
+        viewModelScope.launch {
+            settingsRepository.settings.map { it.homeTab }.distinctUntilChanged().drop(1)
+                .collect { savedState[KEY_TAB] = null }
+        }
+    }
 
     fun onQueryChange(value: String) {
         savedState[KEY_QUERY] = value

@@ -212,6 +212,8 @@
     <string name="language_hint">Les noms et numéros de vos cartes ne sont pas traduits.</string>
 
     <string name="section_home">Accueil</string>
+    <string name="home_tab">Cartes affichées à l\'ouverture</string>
+    <string name="home_tab_hint">Les onglets de l\'accueil apparaissent dès la première carte temporaire.</string>
     <string name="columns">Cartes par ligne</string>
     <string name="columns_hint">« Auto » s\'adapte à la largeur de l\'écran.</string>
     <string name="columns_auto">Auto</string>
