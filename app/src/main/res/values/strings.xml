@@ -98,6 +98,7 @@
         <item quantity="one">%d fois</item>
         <item quantity="other">%d fois</item>
     </plurals>
+    <string name="reset_uses">Remettre à zéro</string>
     <string name="info_previous">Consultation précédente</string>
     <string name="info_first">Première consultation</string>
     <string name="info_format">Format du code</string>

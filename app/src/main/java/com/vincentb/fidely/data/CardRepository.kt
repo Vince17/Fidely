@@ -40,6 +40,12 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
 
     suspend fun markUsed(id: Long) = dao.markUsed(id, System.currentTimeMillis())
 
+    /** Le widget est redessiné : il peut être trié par nombre de consultations. */
+    suspend fun setUseCount(id: Long, count: Int) {
+        dao.setUseCount(id, count)
+        refreshWidgetLater()
+    }
+
     /** Sans effet sur le widget : pas besoin de le redessiner. */
     suspend fun setPinned(id: Long, pinned: Boolean) = dao.setPinned(id, pinned)
 
