@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Fidely</string>
-    <string name="widget_name">Mes cartes</string>
+    <string name="widget_name">Cartes de fidélité</string>
     <string name="widget_description">Mosaïque de vos cartes de fidélité, à faire défiler.</string>
     <string name="widget_empty">Aucune carte. Touchez pour ouvrir l\'application et en ajouter une.</string>
+    <string name="widget_temporary_name">Cartes temporaires</string>
+    <string name="widget_temporary_description">Vos chèques cadeaux et billets, avec leur solde et leur date d\'expiration.</string>
+    <string name="widget_temporary_empty">Aucune carte temporaire. Touchez pour ouvrir l\'application et en ajouter une.</string>
 
     <!-- Commun -->
     <string name="back">Retour</string>
@@ -290,5 +293,24 @@
     <string name="widget_brand_hint">Les cartes prennent la couleur de leur logo quand l\'option « Couleur du logo en fond » est activée dans les paramètres.</string>
     <string name="widget_sort">Trier les cartes</string>
     <string name="widget_show_names">Afficher le nom des enseignes</string>
+    <string name="widget_shared_hint">Le fond et le nombre de cartes affichées sont communs aux deux widgets : cartes de fidélité et cartes temporaires.</string>
+
+    <!-- Enseignes fictives des aperçus de widget -->
+    <string name="preview_bakery">Boulangerie</string>
+    <string name="preview_sport">Sport</string>
+    <string name="preview_bookshop">Librairie</string>
+    <string name="preview_garden">Jardin</string>
+    <string name="preview_beauty">Parfum</string>
+    <string name="preview_diy">Outillage</string>
+    <string name="preview_grocer">Primeur</string>
+    <string name="preview_pharmacy">Santé</string>
+    <string name="preview_optician">Vue</string>
+    <string name="preview_florist">Fleurs</string>
+    <string name="preview_shoes">Mode</string>
+    <string name="preview_coffee">Café</string>
+    <string name="preview_cinema">Cinéma Lumière</string>
+    <string name="preview_museum">Musée du Port</string>
+    <string name="preview_entries">3 entrées</string>
+    <string name="preview_amount">32,50 €</string>
     <string name="done">Terminé</string>
 </resources>

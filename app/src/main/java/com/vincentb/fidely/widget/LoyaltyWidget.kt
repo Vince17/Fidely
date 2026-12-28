@@ -18,6 +18,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
@@ -65,8 +66,11 @@ private const val THUMBNAIL_PX = 160
 /** Format carte bancaire, identique aux tuiles de l'application. */
 private const val CARD_RATIO = 1.586f
 
-private val WIDGET_PADDING = 6.dp
-private val TILE_GAP = 3.dp
+/** Couleur d'une carte quand l'option « couleur du logo » est désactivée. */
+internal val NEUTRAL_CARD = Color(0xFFE6E6EA)
+
+internal val WIDGET_PADDING = 6.dp
+internal val TILE_GAP = 3.dp
 
 private val CardIdKey = ActionParameters.Key<Long>(MainActivity.EXTRA_CARD_ID)
 
@@ -75,7 +79,7 @@ private val CardIdKey = ActionParameters.Key<Long>(MainActivity.EXTRA_CARD_ID)
  *
  * [label] : nom affiché, numéroté si plusieurs cartes portent le même ; [name] sert aux initiales et à la couleur.
  */
-private data class WidgetTile(
+internal data class WidgetTile(
     val id: Long,
     val name: String,
     val label: String,
@@ -84,8 +88,9 @@ private data class WidgetTile(
 )
 
 /** Apparence du widget, tirée des paramètres (modifiables via l'écran de configuration du widget). */
-private data class WidgetStyle(val background: Color, val columns: Int, val showNames: Boolean, val textColor: Color)
+internal data class WidgetStyle(val background: Color, val columns: Int, val showNames: Boolean, val textColor: Color)
 
+/** Widget des cartes de fidélité : une mosaïque. Les cartes temporaires ont le leur, [TemporaryWidget]. */
 class LoyaltyWidget : GlanceAppWidget() {
 
     // Taille exacte : les cartes sont dimensionnées d'après la largeur réelle du widget.
@@ -126,27 +131,27 @@ private suspend fun loadTiles(context: Context, cards: List<LoyaltyCard>, settin
         cards
             .sortedWith(comparatorFor(settings.widgetSort))
             .let { if (settings.widgetMaxCards > 0) it.take(settings.widgetMaxCards) else it }
-            .map { card ->
-                val file = card.logoFile
-                val logo = file?.let { LogoStore.loadThumbnail(context, it, THUMBNAIL_PX) }
-                WidgetTile(
-                    id = card.id,
-                    name = card.name,
-                    label = names[card.id] ?: card.name,
-                    logo = logo,
-                    brandColor = when {
-                        !settings.logoBackground -> null
-
-                        file != null && logo != null -> LogoColors.dominant(file, logo)
-                            ?: CardColors.fallback(card.name)
-
-                        else -> CardColors.fallback(card.name)
-                    }
-                )
-            }
+            .map { widgetTile(context, it, names[it.id] ?: it.name, settings) }
     }
 
-private fun styleOf(settings: AppSettings) = WidgetStyle(
+/** Lit le logo et la couleur d'une carte ; à appeler hors du thread principal. */
+internal fun widgetTile(context: Context, card: LoyaltyCard, label: String, settings: AppSettings): WidgetTile {
+    val file = card.logoFile
+    val logo = file?.let { LogoStore.loadThumbnail(context, it, THUMBNAIL_PX) }
+    return WidgetTile(
+        id = card.id,
+        name = card.name,
+        label = label,
+        logo = logo,
+        brandColor = when {
+            !settings.logoBackground -> null
+            file != null && logo != null -> LogoColors.dominant(file, logo) ?: CardColors.fallback(card.name)
+            else -> CardColors.fallback(card.name)
+        }
+    )
+}
+
+internal fun styleOf(settings: AppSettings) = WidgetStyle(
     background = Color(settings.widgetColor).copy(alpha = settings.widgetOpacity.coerceIn(0f, 1f)),
     columns = settings.widgetColumns.coerceIn(WIDGET_MIN_COLUMNS, WIDGET_MAX_COLUMNS),
     showNames = settings.widgetShowNames,
@@ -166,6 +171,22 @@ private fun WidgetContent(tiles: List<WidgetTile>, style: WidgetStyle, emptyText
     val tileWidth: Dp = (size.width - WIDGET_PADDING * 2) / style.columns
     val tileHeight: Dp = (tileWidth - TILE_GAP * 2) / CARD_RATIO + TILE_GAP * 2
 
+    WidgetFrame(style, emptyText.takeIf { tiles.isEmpty() }) {
+        LazyVerticalGrid(
+            gridCells = GridCells.Fixed(style.columns),
+            modifier = GlanceModifier.fillMaxSize()
+        ) {
+            items(tiles, itemId = { it.id }) { tile ->
+                TileContent(tile, style, tileHeight, tileWidth, context)
+            }
+        }
+    }
+}
+
+/** Fond commun aux deux widgets ; [emptyText] remplace le contenu quand il n'y a aucune carte. */
+@Composable
+internal fun WidgetFrame(style: WidgetStyle, emptyText: String?, content: @Composable () -> Unit) {
+    val context = LocalContext.current
     Box(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -173,7 +194,9 @@ private fun WidgetContent(tiles: List<WidgetTile>, style: WidgetStyle, emptyText
             .cornerRadius(24.dp)
             .padding(WIDGET_PADDING)
     ) {
-        if (tiles.isEmpty()) {
+        if (emptyText == null) {
+            content()
+        } else {
             Box(
                 modifier = GlanceModifier
                     .fillMaxSize()
@@ -190,15 +213,52 @@ private fun WidgetContent(tiles: List<WidgetTile>, style: WidgetStyle, emptyText
                     modifier = GlanceModifier.padding(12.dp)
                 )
             }
-        } else {
-            LazyVerticalGrid(
-                gridCells = GridCells.Fixed(style.columns),
+        }
+    }
+}
+
+/** Ouvre la carte [cardId] dans l'application. */
+internal fun openCardAction(context: Context, cardId: Long): Action {
+    // L'identifiant de la carte est transmis à l'activité en extra de l'Intent.
+    // CLEAR_TOP + SINGLE_TOP : si l'application est restée en arrière-plan, l'Intent est remis à
+    // l'activité existante (onNewIntent)
+    val intent = Intent(context, MainActivity::class.java)
+        .putExtra(MainActivity.EXTRA_CARD_ID, cardId)
+        .addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+        )
+    return actionStartActivity(intent, actionParametersOf(CardIdKey to cardId))
+}
+
+/** Logo sur sa pastille blanche, ou initiales à défaut. */
+@Composable
+internal fun LogoPatch(tile: WidgetTile, small: Boolean, modifier: GlanceModifier) {
+    Box(
+        modifier = modifier
+            .background(ColorProvider(Color.White))
+            .cornerRadius(if (small) 5.dp else 8.dp)
+            .padding(if (small) 2.dp else 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (tile.logo != null) {
+            Image(
+                provider = ImageProvider(tile.logo),
+                contentDescription = tile.label,
+                contentScale = ContentScale.Fit,
                 modifier = GlanceModifier.fillMaxSize()
-            ) {
-                items(tiles, itemId = { it.id }) { tile ->
-                    TileContent(tile, style, tileHeight, tileWidth, context)
-                }
-            }
+            )
+        } else {
+            Text(
+                text = initials(tile.name),
+                style = TextStyle(
+                    color = ColorProvider(Color(CardColors.fallback(tile.name))),
+                    fontSize = if (small) 13.sp else 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+            )
         }
     }
 }
@@ -206,17 +266,7 @@ private fun WidgetContent(tiles: List<WidgetTile>, style: WidgetStyle, emptyText
 /** Même dessin que [com.vincentb.fidely.ui.WalletCard] : carte colorée, logo sur pastille blanche, nom en bas. */
 @Composable
 private fun TileContent(tile: WidgetTile, style: WidgetStyle, height: Dp, width: Dp, context: Context) {
-    // L'identifiant de la carte est transmis à l'activité en extra de l'Intent.
-    // CLEAR_TOP + SINGLE_TOP : si l'application est restée en arrière-plan, l'Intent est remis à
-    // l'activité existante (onNewIntent)
-    val openCard = Intent(context, MainActivity::class.java)
-        .putExtra(MainActivity.EXTRA_CARD_ID, tile.id)
-        .addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP
-        )
-    val cardColor = tile.brandColor?.let { Color(it) } ?: Color(0xFFE6E6EA)
+    val cardColor = tile.brandColor?.let { Color(it) } ?: NEUTRAL_CARD
     val onCard = tile.brandColor?.let { Color(CardColors.onColor(it)) } ?: Color(0xFF1C1B1F)
     // Plus la carte est petite, plus le texte et les marges le sont.
     val small = width < 80.dp
@@ -229,36 +279,9 @@ private fun TileContent(tile: WidgetTile, style: WidgetStyle, height: Dp, width:
                 .background(ColorProvider(cardColor))
                 .cornerRadius(if (small) 8.dp else 12.dp)
                 .padding(inner)
-                .clickable(actionStartActivity(openCard, actionParametersOf(CardIdKey to tile.id)))
+                .clickable(openCardAction(context, tile.id))
         ) {
-            Box(
-                modifier = GlanceModifier
-                    .defaultWeight()
-                    .fillMaxWidth()
-                    .background(ColorProvider(Color.White))
-                    .cornerRadius(if (small) 5.dp else 8.dp)
-                    .padding(if (small) 2.dp else 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                if (tile.logo != null) {
-                    Image(
-                        provider = ImageProvider(tile.logo),
-                        contentDescription = tile.label,
-                        contentScale = ContentScale.Fit,
-                        modifier = GlanceModifier.fillMaxSize()
-                    )
-                } else {
-                    Text(
-                        text = initials(tile.name),
-                        style = TextStyle(
-                            color = ColorProvider(Color(CardColors.fallback(tile.name))),
-                            fontSize = if (small) 13.sp else 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                    )
-                }
-            }
+            LogoPatch(tile, small, GlanceModifier.defaultWeight().fillMaxWidth())
             if (style.showNames) {
                 Text(
                     text = tile.label,
@@ -275,7 +298,7 @@ private fun TileContent(tile: WidgetTile, style: WidgetStyle, height: Dp, width:
     }
 }
 
-private fun initials(name: String): String = name.split(' ', '-', '\'')
+internal fun initials(name: String): String = name.split(' ', '-', '\'')
     .filter { it.isNotBlank() }
     .take(2)
     .joinToString("") { it.first().uppercase() }

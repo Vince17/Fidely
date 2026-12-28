@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.updateAll
@@ -49,21 +50,22 @@ internal object WidgetRenderer {
     suspend fun refreshAll(context: Context) {
         val app = context.applicationContext
         if (isDirectRenderSupported) {
-            render(app, widgetIds(app))
+            render(app, widgetIds(app, LoyaltyWidgetReceiver::class.java), LoyaltyWidget())
+            render(app, widgetIds(app, TemporaryWidgetReceiver::class.java), TemporaryWidget())
         } else {
             runCatching { LoyaltyWidget().updateAll(app) }
+            runCatching { TemporaryWidget().updateAll(app) }
         }
     }
 
-    private fun widgetIds(context: Context): IntArray = AppWidgetManager.getInstance(context)
-        .getAppWidgetIds(ComponentName(context, LoyaltyWidgetReceiver::class.java))
+    private fun widgetIds(context: Context, receiver: Class<out CardsWidgetReceiver>): IntArray =
+        AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, receiver))
 
     /** Rendu direct, sans session Glance ; à n'utiliser que si [isDirectRenderSupported]. */
-    suspend fun render(context: Context, appWidgetIds: IntArray) = mutex.withLock {
+    suspend fun render(context: Context, appWidgetIds: IntArray, widget: GlanceAppWidget) = mutex.withLock {
         val app = context.applicationContext
         val appWidgetManager = AppWidgetManager.getInstance(app)
         val glanceManager = GlanceAppWidgetManager(app)
-        val widget = LoyaltyWidget()
         appWidgetIds.forEach { appWidgetId ->
             try {
                 val views = withTimeoutOrNull(RENDER_TIMEOUT_MS.milliseconds) {

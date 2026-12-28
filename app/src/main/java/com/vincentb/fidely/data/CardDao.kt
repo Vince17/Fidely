@@ -16,12 +16,19 @@ interface CardDao {
     @Query("SELECT * FROM cards ORDER BY name COLLATE NOCASE ASC")
     suspend fun getAll(): List<LoyaltyCard>
 
-    /** Cartes de fidélité seules : le widget n'affiche pas les cartes temporaires. */
+    /** Cartes de fidélité seules : les cartes temporaires ont leur propre widget. */
     @Query("SELECT * FROM cards WHERE type IS NULL ORDER BY name COLLATE NOCASE ASC")
     fun observeLoyaltyCards(): Flow<List<LoyaltyCard>>
 
     @Query("SELECT * FROM cards WHERE type IS NULL ORDER BY name COLLATE NOCASE ASC")
     suspend fun getLoyaltyCards(): List<LoyaltyCard>
+
+    /** Cartes temporaires, archivées comprises : leur numéro d'homonyme en dépend. */
+    @Query("SELECT * FROM cards WHERE type IS NOT NULL")
+    fun observeTemporaryCards(): Flow<List<LoyaltyCard>>
+
+    @Query("SELECT * FROM cards WHERE type IS NOT NULL")
+    suspend fun getTemporaryCards(): List<LoyaltyCard>
 
     @Query("SELECT * FROM cards WHERE id = :id")
     fun observeById(id: Long): Flow<LoyaltyCard?>
@@ -62,12 +69,12 @@ interface CardDao {
     @Query("DELETE FROM card_uses WHERE cardId = :cardId")
     suspend fun deleteUses(cardId: Long)
 
-    /** Archive les cartes dont le dernier jour de validité est passé. */
+    /** Archive les cartes dont le dernier jour de validité est passé ; renvoie leur nombre. */
     @Query(
         "UPDATE cards SET archivedAt = :now " +
             "WHERE type IS NOT NULL AND archivedAt IS NULL AND keepExpired = 0 AND expiresOn < :today"
     )
-    suspend fun archiveExpired(today: Long, now: Long)
+    suspend fun archiveExpired(today: Long, now: Long): Int
 
     @Query("UPDATE cards SET archivedAt = :now WHERE id = :id")
     suspend fun archive(id: Long, now: Long)

@@ -44,15 +44,26 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
 
     /** Décompte [amount] (centimes ou nombre). Renvoie faux si le solde est insuffisant. */
     suspend fun use(cardId: Long, amount: Long): Boolean = dao.use(cardId, amount, System.currentTimeMillis())
+        .also { if (it) refreshWidgetLater() }
 
-    suspend fun undoLastUse(cardId: Long) = dao.undoLastUse(cardId)
+    suspend fun undoLastUse(cardId: Long) {
+        dao.undoLastUse(cardId)
+        refreshWidgetLater()
+    }
 
-    suspend fun archive(cardId: Long) = dao.archive(cardId, System.currentTimeMillis())
+    suspend fun archive(cardId: Long) {
+        dao.archive(cardId, System.currentTimeMillis())
+        refreshWidgetLater()
+    }
 
     /** Renvoie vrai si la dernière utilisation a dû être annulée (carte épuisée). */
     suspend fun restore(cardId: Long): Boolean = dao.restore(cardId, LocalDate.now().toEpochDay())
+        .also { refreshWidgetLater() }
 
-    suspend fun archiveExpired() = dao.archiveExpired(LocalDate.now().toEpochDay(), System.currentTimeMillis())
+    suspend fun archiveExpired() {
+        val archived = dao.archiveExpired(LocalDate.now().toEpochDay(), System.currentTimeMillis())
+        if (archived > 0) refreshWidgetLater()
+    }
 
     /**
      * Crée ou met à jour une carte.
@@ -215,6 +226,11 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
         dao.delete(card)
         card.logoFile?.let { logos.delete(it) }
         refreshWidget()
+    }
+
+    /** Sans attendre le dessin du widget, pour que l'écran réponde tout de suite. */
+    private fun refreshWidgetLater() {
+        backgroundScope.launch { refreshWidget() }
     }
 
     private suspend fun refreshWidget() {

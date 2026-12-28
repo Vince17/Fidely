@@ -106,6 +106,10 @@ private fun LoyaltyCard.quantity(resources: Resources, locale: Locale, value: Lo
     return resources.getQuantityString(plural, value.toInt(), value.toInt())
 }
 
+/** Ce qu'il reste sur la carte, null s'il n'y a pas de solde à suivre. */
+fun balanceText(card: LoyaltyCard, resources: Resources, locale: Locale): String? =
+    if (card.hasBalance) card.quantity(resources, locale, card.remaining ?: 0) else null
+
 fun formatDay(epochDay: Long, locale: Locale): String =
     LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale))
 

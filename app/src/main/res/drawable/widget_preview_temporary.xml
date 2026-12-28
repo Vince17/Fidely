@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?><!-- Aperçu dans la liste des widgets avant Android 12 : une image, donc sans texte à traduire. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="108dp"
+    android:viewportWidth="320"
+    android:viewportHeight="172">
+    <path
+        android:fillColor="#CC241E18"
+        android:pathData="M24,0h272a24,24 0,0 1,24 24v124a24,24 0,0 1,-24 24h-272a24,24 0,0 1,-24 -24v-124a24,24 0,0 1,24 -24z" />
+    <path
+        android:fillColor="#FFFBF6"
+        android:pathData="M21,9h278a12,12 0,0 1,12 12v23a12,12 0,0 1,-12 12h-278a12,12 0,0 1,-12 -12v-23a12,12 0,0 1,12 -12z" />
+    <path
+        android:fillColor="#6D28D9"
+        android:pathData="M21,9h54v47h-54a12,12 0,0 1,-12 -12v-23a12,12 0,0 1,12 -12z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M23,15h38a8,8 0,0 1,8 8v19a8,8 0,0 1,-8 8h-38a8,8 0,0 1,-8 -8v-19a8,8 0,0 1,8 -8z" />
+    <path
+        android:fillColor="#6D28D9"
+        android:pathData="M36,28h12a4,4 0,0 1,4 4v1a4,4 0,0 1,-4 4h-12a4,4 0,0 1,-4 -4v-1a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#1B1646"
+        android:pathData="M89,22h62a4,4 0,0 1,4 4v0a4,4 0,0 1,-4 4h-62a4,4 0,0 1,-4 -4v-0a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#5B5670"
+        android:pathData="M87,37h46a2,2 0,0 1,2 2v1a2,2 0,0 1,-2 2h-46a2,2 0,0 1,-2 -2v-1a2,2 0,0 1,2 -2z" />
+    <path
+        android:fillColor="#1B1646"
+        android:pathData="M255,28h40a4,4 0,0 1,4 4v1a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-1a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#FFFBF6"
+        android:pathData="M21,62.5h278a12,12 0,0 1,12 12v23a12,12 0,0 1,-12 12h-278a12,12 0,0 1,-12 -12v-23a12,12 0,0 1,12 -12z" />
+    <path
+        android:fillColor="#0E7490"
+        android:pathData="M21,62.5h54v47h-54a12,12 0,0 1,-12 -12v-23a12,12 0,0 1,12 -12z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M23,68.5h38a8,8 0,0 1,8 8v19a8,8 0,0 1,-8 8h-38a8,8 0,0 1,-8 -8v-19a8,8 0,0 1,8 -8z" />
+    <path
+        android:fillColor="#0E7490"
+        android:pathData="M36,81.5h12a4,4 0,0 1,4 4v1a4,4 0,0 1,-4 4h-12a4,4 0,0 1,-4 -4v-1a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#1B1646"
+        android:pathData="M89,75.5h78a4,4 0,0 1,4 4v0a4,4 0,0 1,-4 4h-78a4,4 0,0 1,-4 -4v-0a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#5B5670"
+        android:pathData="M87,90.5h60a2,2 0,0 1,2 2v1a2,2 0,0 1,-2 2h-60a2,2 0,0 1,-2 -2v-1a2,2 0,0 1,2 -2z" />
+    <path
+        android:fillColor="#1B1646"
+        android:pathData="M255,81.5h40a4,4 0,0 1,4 4v1a4,4 0,0 1,-4 4h-40a4,4 0,0 1,-4 -4v-1a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#FFFBF6"
+        android:pathData="M21,116h278a12,12 0,0 1,12 12v23a12,12 0,0 1,-12 12h-278a12,12 0,0 1,-12 -12v-23a12,12 0,0 1,12 -12z" />
+    <path
+        android:fillColor="#B82D1B"
+        android:pathData="M21,116h54v47h-54a12,12 0,0 1,-12 -12v-23a12,12 0,0 1,12 -12z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M23,122h38a8,8 0,0 1,8 8v19a8,8 0,0 1,-8 8h-38a8,8 0,0 1,-8 -8v-19a8,8 0,0 1,8 -8z" />
+    <path
+        android:fillColor="#B82D1B"
+        android:pathData="M36,135h12a4,4 0,0 1,4 4v1a4,4 0,0 1,-4 4h-12a4,4 0,0 1,-4 -4v-1a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#1B1646"
+        android:pathData="M89,129h70a4,4 0,0 1,4 4v0a4,4 0,0 1,-4 4h-70a4,4 0,0 1,-4 -4v-0a4,4 0,0 1,4 -4z" />
+    <path
+        android:fillColor="#5B5670"
+        android:pathData="M87,144h38a2,2 0,0 1,2 2v1a2,2 0,0 1,-2 2h-38a2,2 0,0 1,-2 -2v-1a2,2 0,0 1,2 -2z" />
+</vector>
