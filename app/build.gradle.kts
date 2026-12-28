@@ -51,8 +51,8 @@ android {
         applicationId = "com.vincentb.fidely"
         minSdk = 26
         targetSdk = 35
-        versionCode = 200
-        versionName = "2.00"
+        versionCode = 210
+        versionName = "2.10"
         buildConfigField("String", "BRANDFETCH_CLIENT_ID", "\"$brandfetchClientId\"")
     }
 

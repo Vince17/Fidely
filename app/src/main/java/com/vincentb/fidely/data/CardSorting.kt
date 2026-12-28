@@ -8,7 +8,7 @@ import java.util.Locale
 fun comparatorFor(sort: CardSort): Comparator<LoyaltyCard> {
     // Ordre alphabétique de la langue courante : insensible à la casse et aux accents.
     val collator = Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
-    val byName = Comparator<LoyaltyCard> { a, b -> collator.compare(a.name, b.name) }
+    val byName = Comparator<LoyaltyCard> { a, b -> collator.compare(a.name, b.name) }.then(BY_AGE)
     return when (sort) {
         CardSort.ALPHABETICAL -> byName
 

@@ -13,6 +13,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Jour local (jours depuis 1970) d'une date en millisecondes. */
+fun epochDayOf(millis: Long): Long =
+    Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
 
 class CardRepository(context: Context, private val dao: CardDao, http: OkHttpClient) {
     private val appContext = context.applicationContext
@@ -30,11 +37,33 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
 
     suspend fun markUsed(id: Long) = dao.markUsed(id, System.currentTimeMillis())
 
+    fun observeUses(cardId: Long): Flow<List<CardUse>> = dao.observeUses(cardId)
+
+    /** Décompte [amount] (centimes ou nombre). Renvoie faux si le solde est insuffisant. */
+    suspend fun use(cardId: Long, amount: Long): Boolean = dao.use(cardId, amount, System.currentTimeMillis())
+
+    suspend fun undoLastUse(cardId: Long) = dao.undoLastUse(cardId)
+
+    suspend fun archive(cardId: Long) = dao.archive(cardId, System.currentTimeMillis())
+
+    /** Renvoie vrai si la dernière utilisation a dû être annulée (carte épuisée). */
+    suspend fun restore(cardId: Long): Boolean = dao.restore(cardId, LocalDate.now().toEpochDay())
+
+    suspend fun archiveExpired() = dao.archiveExpired(LocalDate.now().toEpochDay(), System.currentTimeMillis())
+
     /**
      * Crée ou met à jour une carte.
+     * @param temporary null pour une carte de fidélité
      * @return false si un logo était demandé mais n'a pas pu être récupéré.
      */
-    suspend fun save(existing: LoyaltyCard?, name: String, code: String, format: String, logo: LogoChoice): Boolean {
+    suspend fun save(
+        existing: LoyaltyCard?,
+        name: String,
+        code: String,
+        format: String,
+        logo: LogoChoice,
+        temporary: TemporaryDetails?
+    ): Boolean {
         var logoOk = true
         val newLogoFile: String? = when (logo) {
             LogoChoice.None -> null
@@ -52,12 +81,63 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
         if (oldFile != null && oldFile != newLogoFile) logos.delete(oldFile)
 
         if (existing == null) {
-            dao.insert(LoyaltyCard(name = name, code = code, format = format, logoFile = newLogoFile))
+            dao.insert(
+                LoyaltyCard(name = name, code = code, format = format, logoFile = newLogoFile)
+                    .withDetails(temporary)
+            )
         } else {
-            dao.update(existing.copy(name = name, code = code, format = format, logoFile = newLogoFile))
+            // Relue en base : le nombre de consultations ou le solde ont pu changer depuis l'ouverture du formulaire.
+            val current = dao.getById(existing.id) ?: existing
+            dao.updateEdited(
+                current.copy(name = name, code = code, format = format, logoFile = newLogoFile)
+                    .withDetails(temporary),
+                clearUses = temporary?.total == null || temporary.type.unit != current.type?.unit
+            )
         }
         refreshWidget()
         return logoOk
+    }
+
+    private fun LoyaltyCard.withDetails(details: TemporaryDetails?): LoyaltyCard {
+        if (details == null) {
+            return copy(
+                type = null,
+                total = null,
+                remaining = null,
+                expiresOn = null,
+                archivedAt = null,
+                keepExpired = false,
+                currency = null,
+                customType = null
+            )
+        }
+        // Montant corrigé : on garde ce qui a déjà été dépensé, tant qu'on décompte la même chose.
+        val spent = if (type?.unit == details.type.unit && total != null && remaining != null) total - remaining else 0
+        val newRemaining = details.total?.let { (it - spent).coerceAtLeast(0) }
+        val expiryChanged = expiresOn != details.expiresOn
+        // Carte épuisée puis rechargée, ou expirée puis prolongée : elle redevient active.
+        val revived = (remaining == 0L && (newRemaining ?: 0) > 0) ||
+            (
+                archivedAt != null && archiveReason() == ArchiveReason.EXPIRED && expiryChanged &&
+                    (details.expiresOn == null || details.expiresOn >= LocalDate.now().toEpochDay())
+                )
+        return copy(
+            type = details.type,
+            total = details.total,
+            remaining = newRemaining,
+            expiresOn = details.expiresOn,
+            archivedAt = when {
+                revived -> null
+
+                // Total ramené à ce qui était déjà dépensé : la carte est épuisée.
+                newRemaining == 0L && remaining != 0L -> System.currentTimeMillis()
+
+                else -> archivedAt
+            },
+            keepExpired = keepExpired && !expiryChanged,
+            currency = details.currency,
+            customType = details.customType
+        )
     }
 
     data class ImportResult(val imported: Int, val duplicates: Int, val invalid: Int)
@@ -90,7 +170,20 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
                 continue
             }
 
-            val id = dao.insert(LoyaltyCard(name = row.name, code = row.code, format = format))
+            val id = dao.insert(
+                LoyaltyCard(
+                    name = row.name,
+                    code = row.code,
+                    format = format,
+                    type = row.type,
+                    total = row.total,
+                    remaining = row.remaining,
+                    expiresOn = row.expiresOn,
+                    archivedAt = row.archivedAt,
+                    currency = row.currency,
+                    customType = row.customType
+                )
+            )
             knownCodes += row.code
             inserted += id to row.name
         }

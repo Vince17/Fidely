@@ -4,7 +4,9 @@ import android.app.Application
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,14 +18,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
@@ -36,13 +41,16 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -57,6 +65,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -70,13 +79,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vincentb.fidely.CardsApp
 import com.vincentb.fidely.R
+import com.vincentb.fidely.data.BY_EXPIRY
 import com.vincentb.fidely.data.LoyaltyCard
+import com.vincentb.fidely.data.TemporaryType
 import com.vincentb.fidely.data.comparatorFor
+import com.vincentb.fidely.data.isArchived
+import com.vincentb.fidely.data.isTemporary
+import com.vincentb.fidely.data.numberedNames
 import com.vincentb.fidely.settings.AppSettings
 import com.vincentb.fidely.settings.CardSort
 import kotlinx.coroutines.channels.Channel
@@ -91,6 +106,20 @@ import kotlinx.coroutines.launch
 import java.text.Normalizer
 import java.util.Locale
 
+enum class HomeTab(@StringRes val label: Int) {
+    ALL(R.string.tab_all),
+    LOYALTY(R.string.tab_loyalty),
+    TEMPORARY(R.string.tab_temporary)
+}
+
+/** Filtre de l'onglet « Temporaires » : un type, ou un type saisi librement ([custom]). */
+data class TypeFilter(val type: TemporaryType, val custom: String?) {
+    /** Identifiant, insensible à la casse et aux accents pour regrouper les saisies voisines. */
+    val key: String get() = "${type.name}/${custom.orEmpty().searchKey()}"
+}
+
+private val LoyaltyCard.typeFilter: TypeFilter? get() = type?.let { TypeFilter(it, customType) }
+
 data class HomeUiState(
     /** Faux tant que la base n'a pas répondu : évite d'afficher « Aucune carte » au démarrage. */
     val loaded: Boolean = false,
@@ -98,6 +127,15 @@ data class HomeUiState(
     val totalCount: Int = 0,
     val cards: List<LoyaltyCard> = emptyList(),
     val query: String = "",
+    /** Les onglets n'apparaissent qu'avec une première carte temporaire (même archivée). */
+    val hasTemporary: Boolean = false,
+    val tab: HomeTab = HomeTab.ALL,
+    /** Types présents parmi les cartes temporaires actives, pour les filtres. */
+    val types: List<TypeFilter> = emptyList(),
+    val typeFilter: TypeFilter? = null,
+    /** Noms numérotés des cartes homonymes, par identifiant. */
+    val numberedNames: Map<Long, String> = emptyMap(),
+    val archivedCount: Int = 0,
     val settings: AppSettings = AppSettings()
 )
 
@@ -109,22 +147,61 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
     val state: StateFlow<HomeUiState> = combine(
         (app as CardsApp).repository.observeAll(),
         query,
+        savedState.getStateFlow(KEY_TAB, HomeTab.ALL.name),
+        savedState.getStateFlow<String?>(KEY_TYPE, null),
         settingsRepository.settings
-    ) { all, q, settings ->
+    ) { all, q, tabName, typeName, settings ->
         val needle = q.searchKey()
+        val hasTemporary = all.any { it.isTemporary }
+        val tab = if (hasTemporary) HomeTab.valueOf(tabName) else HomeTab.ALL
+        val active = all.filterNot { it.isArchived }
+        val names = all.numberedNames()
+        val types = active.mapNotNull { it.typeFilter }
+            .distinctBy { it.key }
+            .sortedWith(compareBy({ it.type }, { it.key }))
+        // Un filtre dont la dernière carte a disparu ne doit pas laisser une liste vide.
+        val typeFilter = types.firstOrNull { it.key == typeName }
         HomeUiState(
             loaded = true,
             totalCount = all.size,
-            cards = all
-                .filter { needle.isEmpty() || it.name.searchKey().contains(needle) }
-                .sortedWith(comparatorFor(settings.sort)),
+            cards = active
+                .filter {
+                    when (tab) {
+                        HomeTab.ALL -> true
+
+                        HomeTab.LOYALTY -> !it.isTemporary
+
+                        HomeTab.TEMPORARY ->
+                            it.isTemporary && (typeFilter == null || it.typeFilter?.key == typeFilter.key)
+                    }
+                }
+                .filter { needle.isEmpty() || (names[it.id] ?: it.name).searchKey().contains(needle) }
+                .sortedWith(if (tab == HomeTab.TEMPORARY) BY_EXPIRY else comparatorFor(settings.sort)),
             query = q,
+            hasTemporary = hasTemporary,
+            tab = tab,
+            types = types,
+            typeFilter = typeFilter,
+            numberedNames = names,
+            archivedCount = all.size - active.size,
             settings = settings
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     fun onQueryChange(value: String) {
         savedState[KEY_QUERY] = value
+    }
+
+    fun onTabChange(tab: HomeTab) {
+        savedState[KEY_TAB] = tab.name
+    }
+
+    fun onTypeFilterChange(filter: TypeFilter?) {
+        savedState[KEY_TYPE] = filter?.key
+    }
+
+    fun archiveExpired() {
+        viewModelScope.launch { (getApplication<Application>() as CardsApp).repository.archiveExpired() }
     }
 
     fun onSortChange(sort: CardSort) {
@@ -151,6 +228,8 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
 
     private companion object {
         const val KEY_QUERY = "query"
+        const val KEY_TAB = "tab"
+        const val KEY_TYPE = "type"
     }
 }
 
@@ -161,8 +240,9 @@ private fun String.searchKey(): String = Normalizer.normalize(trim().lowercase(L
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-    onAdd: () -> Unit,
+    onAdd: (temporary: Boolean) -> Unit,
     onOpen: (Long) -> Unit,
+    onArchive: () -> Unit,
     onSettings: () -> Unit,
     viewModel: HomeViewModel = viewModel()
 ) {
@@ -179,6 +259,12 @@ fun HomeScreen(
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> if (uri != null) viewModel.import(uri) }
+
+    // À chaque retour sur l'accueil : l'application peut rester ouverte plusieurs jours.
+    LifecycleResumeEffect(Unit) {
+        viewModel.archiveExpired()
+        onPauseOrDispose {}
+    }
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { snackbar.showSnackbar(it.text(resources)) }
@@ -203,7 +289,7 @@ fun HomeScreen(
             // Sans carte, les boutons sont au centre de l'écran : pas de bouton flottant en doublon.
             if (state.totalCount > 0) {
                 ExtendedFloatingActionButton(
-                    onClick = onAdd,
+                    onClick = { onAdd(state.tab == HomeTab.TEMPORARY) },
                     expanded = fabExpanded,
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
                     text = { Text(stringResource(R.string.add_card)) },
@@ -216,7 +302,7 @@ fun HomeScreen(
         if (state.totalCount == 0) {
             EmptyHome(
                 importing = importing,
-                onAdd = onAdd,
+                onAdd = { onAdd(false) },
                 onImport = { importLauncher.launch(CSV_IMPORT_MIME_TYPES) },
                 modifier = Modifier
                     .fillMaxSize()
@@ -239,7 +325,7 @@ fun HomeScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // En-tête qui défile avec la grille : recherche puis tri.
+            // En-tête qui défile avec la grille : recherche, onglets, puis tri ou filtres.
             item(span = { GridItemSpan(maxLineSpan) }, key = "search") {
                 SearchField(
                     query = state.query,
@@ -247,18 +333,33 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-            item(span = { GridItemSpan(maxLineSpan) }, key = "sort") {
-                SortBar(
-                    count = state.cards.size,
-                    selected = settings.sort,
-                    onSelect = viewModel::onSortChange
-                )
+            if (state.hasTemporary) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "tabs") {
+                    HomeTabs(selected = state.tab, onSelect = viewModel::onTabChange)
+                }
+            }
+            if (state.tab != HomeTab.TEMPORARY) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "sort") {
+                    SortBar(
+                        count = state.cards.size,
+                        selected = settings.sort,
+                        onSelect = viewModel::onSortChange
+                    )
+                }
+            } else if (state.types.size > 1) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "types") {
+                    TypeFilters(state.types, state.typeFilter, viewModel::onTypeFilterChange)
+                }
             }
 
             if (state.cards.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
                     Text(
-                        stringResource(R.string.home_no_match, state.query.trim()),
+                        if (state.query.isBlank()) {
+                            stringResource(R.string.home_empty_title)
+                        } else {
+                            stringResource(R.string.home_no_match, state.query.trim())
+                        },
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -269,26 +370,117 @@ fun HomeScreen(
                 }
             }
 
-            items(state.cards, key = { it.id }) { card ->
-                HomeCard(card, settings, onOpen = { onOpen(card.id) }, modifier = Modifier.animateItem())
+            if (state.tab == HomeTab.TEMPORARY) {
+                items(state.cards, key = { it.id }, span = { GridItemSpan(maxLineSpan) }) { card ->
+                    TicketCard(
+                        card = card,
+                        name = state.numberedNames[card.id] ?: card.name,
+                        brandColor = rememberBrandColor(card, settings.logoBackground),
+                        onClick = { onOpen(card.id) },
+                        modifier = Modifier.animateItem()
+                    )
+                }
+                if (state.archivedCount > 0) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "archive") {
+                        ArchiveRow(state.archivedCount, onClick = onArchive)
+                    }
+                }
+            } else {
+                items(state.cards, key = { it.id }) { card ->
+                    HomeCard(
+                        card = card,
+                        name = state.numberedNames[card.id] ?: card.name,
+                        settings = settings,
+                        onOpen = { onOpen(card.id) },
+                        modifier = Modifier.animateItem()
+                    )
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeTabs(selected: HomeTab, onSelect: (HomeTab) -> Unit) {
+    PrimaryTabRow(selectedTabIndex = selected.ordinal, containerColor = Color.Transparent) {
+        HomeTab.entries.forEach { tab ->
+            Tab(
+                selected = tab == selected,
+                onClick = { onSelect(tab) },
+                text = { Text(stringResource(tab.label), maxLines = 1) },
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** Filtres par type de carte temporaire, sur une ligne qui défile. */
+@Composable
+private fun TypeFilters(types: List<TypeFilter>, selected: TypeFilter?, onSelect: (TypeFilter?) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(listOf(null) + types) { filter ->
+            FilterChip(
+                selected = filter?.key == selected?.key,
+                onClick = { onSelect(filter) },
+                label = { Text(filter?.custom ?: stringResource(filter?.type?.label ?: R.string.type_all)) }
+            )
+        }
+    }
+}
+
+/** Accès aux cartes archivées, en bas de l'onglet « Temporaires ». */
+@Composable
+private fun ArchiveRow(count: Int, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 14.dp)
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_archive),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary
+        )
+        Text(stringResource(R.string.archived), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            count.toString(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 /** Carte de l'accueil : un appui l'ouvre, un appui long propose de copier son numéro. */
 @Composable
-private fun HomeCard(card: LoyaltyCard, settings: AppSettings, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+private fun HomeCard(
+    card: LoyaltyCard,
+    name: String,
+    settings: AppSettings,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
     Box(modifier) {
         WalletCard(
-            name = card.name,
+            name = name,
             brandColor = rememberBrandColor(card, settings.logoBackground),
             showName = settings.showCardNames,
             onClick = onOpen,
             onLongClick = { menuOpen = true },
-            onLongClickLabel = stringResource(R.string.card_options)
+            onLongClickLabel = stringResource(R.string.card_options),
+            ticket = card.isTemporary,
+            info = tileInfo(card)
         ) { logoModifier -> LogoImage(card, logoModifier) }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             DropdownMenuItem(

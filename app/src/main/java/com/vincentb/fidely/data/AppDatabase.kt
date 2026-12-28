@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [LoyaltyCard::class], version = 2, exportSchema = false)
+@Database(entities = [LoyaltyCard::class, CardUse::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun cardDao(): CardDao
 
@@ -20,6 +20,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 : cartes et billets temporaires, avec l'historique de leurs utilisations. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cards ADD COLUMN type TEXT")
+                db.execSQL("ALTER TABLE cards ADD COLUMN total INTEGER")
+                db.execSQL("ALTER TABLE cards ADD COLUMN remaining INTEGER")
+                db.execSQL("ALTER TABLE cards ADD COLUMN expiresOn INTEGER")
+                db.execSQL("ALTER TABLE cards ADD COLUMN archivedAt INTEGER")
+                db.execSQL("ALTER TABLE cards ADD COLUMN keepExpired INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS card_uses (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, cardId INTEGER NOT NULL, " +
+                        "amount INTEGER NOT NULL, usedAt INTEGER NOT NULL, " +
+                        "FOREIGN KEY(cardId) REFERENCES cards(id) ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_card_uses_cardId ON card_uses (cardId)")
+            }
+        }
+
+        /** v4 : devise du montant et type saisi librement. */
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cards ADD COLUMN currency TEXT")
+                db.execSQL("ALTER TABLE cards ADD COLUMN customType TEXT")
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -29,7 +56,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "cartes.db"
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build().also { instance = it }
         }
     }

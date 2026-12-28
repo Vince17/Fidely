@@ -92,6 +92,89 @@
     <string name="info_first">Première consultation</string>
     <string name="info_format">Format du code</string>
 
+    <!-- Cartes temporaires -->
+    <string name="tab_all">Toutes</string>
+    <string name="tab_loyalty">Fidélité</string>
+    <string name="tab_temporary">Temporaires</string>
+    <string name="type_label">Type</string>
+    <string name="type_all">Tous</string>
+    <string name="type_gift">Chèque cadeau</string>
+    <string name="type_cinema">Cinéma</string>
+    <string name="type_festival">Festival</string>
+    <string name="type_museum">Musée</string>
+    <string name="type_transport">Transport</string>
+    <string name="type_other">Autre</string>
+    <string name="kind_loyalty">Carte de fidélité</string>
+    <string name="kind_temporary">Carte temporaire</string>
+    <string name="ticket_name_label">Nom de la carte ou du billet</string>
+    <string name="total_amount">Montant</string>
+    <string name="currency_desc">Devise : %1$s</string>
+    <string name="custom_type_label">Préciser le type</string>
+    <string name="total_entries">Nombre d\'entrées</string>
+    <string name="total_trips">Nombre de trajets</string>
+    <string name="total_uses">Nombre d\'utilisations</string>
+    <string name="optional">Facultatif</string>
+    <string name="expiry_label">Date d\'expiration</string>
+    <string name="expiry_clear">Effacer la date</string>
+    <string name="amount_invalid">Saisissez un montant, comme 32,50.</string>
+    <string name="count_invalid">Saisissez un nombre entier.</string>
+    <string name="remaining_amount">Solde restant</string>
+    <string name="remaining_entries">Entrées restantes</string>
+    <string name="remaining_trips">Trajets restants</string>
+    <string name="remaining_uses">Utilisations restantes</string>
+    <string name="out_of">sur %1$s</string>
+    <string name="use_amount">Enregistrer une utilisation</string>
+    <string name="use_entry">Utiliser une entrée</string>
+    <string name="use_trip">Utiliser un trajet</string>
+    <string name="use_one">Utiliser une fois</string>
+    <string name="mark_used">Marquer comme utilisé</string>
+    <string name="use_amount_hint">%1$s, solde de %2$s</string>
+    <string name="amount_spent">Montant dépensé</string>
+    <string name="amount_too_high">Le montant dépasse le solde.</string>
+    <string name="will_remain">Il restera %1$s.</string>
+    <string name="will_be_archived">Il ne restera rien : la carte sera archivée.</string>
+    <string name="whole_balance">Tout le solde</string>
+    <string name="history">Utilisations</string>
+    <string name="use_saved">Utilisation enregistrée</string>
+    <string name="used_and_archived">Carte utilisée et archivée</string>
+    <string name="undo">Annuler</string>
+    <string name="expires_on">Expire le %1$s</string>
+    <string name="expires_today">Expire aujourd\'hui</string>
+    <string name="expired_on">Expirée le %1$s</string>
+    <string name="archive">Archiver</string>
+    <string name="archived">Archivés</string>
+    <string name="card_archived">Carte archivée</string>
+    <string name="archived_on">Archivée le %1$s</string>
+    <string name="archive_used">Utilisées</string>
+    <string name="archive_expired">Expirées</string>
+    <string name="archive_manual">Archivées à la main</string>
+    <string name="archive_hint">Les cartes utilisées ou expirées sont rangées ici automatiquement.</string>
+    <string name="archive_empty">Aucune carte archivée.</string>
+    <string name="restore">Restaurer</string>
+    <string name="restored">Carte restaurée</string>
+    <string name="restored_use_undone">Carte restaurée, dernière utilisation annulée</string>
+    <string name="delete_message_temporary">« %1$s » et son historique seront supprimés.</string>
+    <plurals name="count_entries">
+        <item quantity="one">%d entrée</item>
+        <item quantity="other">%d entrées</item>
+    </plurals>
+    <plurals name="count_trips">
+        <item quantity="one">%d trajet</item>
+        <item quantity="other">%d trajets</item>
+    </plurals>
+    <plurals name="count_uses">
+        <item quantity="one">%d utilisation</item>
+        <item quantity="other">%d utilisations</item>
+    </plurals>
+    <plurals name="days_short">
+        <item quantity="one">%d jour</item>
+        <item quantity="other">%d jours</item>
+    </plurals>
+    <plurals name="expires_in">
+        <item quantity="one">Expire dans %d jour</item>
+        <item quantity="other">Expire dans %d jours</item>
+    </plurals>
+
     <!-- Paramètres -->
     <string name="section_appearance">Apparence</string>
     <string name="theme">Thème</string>
@@ -135,7 +218,7 @@
 
     <string name="section_data">Données</string>
     <string name="export_csv">Exporter mes cartes (CSV)</string>
-    <string name="export_csv_hint">Nom, numéro et format de chaque carte. Les logos ne sont pas inclus.</string>
+    <string name="export_csv_hint">Nom, numéro et format de chaque carte, avec le solde et l\'expiration des cartes temporaires. Les logos et l\'historique ne sont pas inclus.</string>
     <string name="import_csv">Importer des cartes (CSV)</string>
     <string name="import_csv_hint">Depuis un fichier exporté par l\'application. Les cartes déjà présentes sont ignorées et les logos sont recherchés automatiquement.</string>
     <plurals name="export_done">
@@ -151,6 +234,13 @@
     <string name="csv_header_name">Nom</string>
     <string name="csv_header_number">Numéro</string>
     <string name="csv_header_format">Format</string>
+    <string name="csv_header_type">Type</string>
+    <string name="csv_header_total">Total</string>
+    <string name="csv_header_remaining">Restant</string>
+    <string name="csv_header_expiry">Expiration</string>
+    <string name="csv_header_archived">Archivage</string>
+    <string name="csv_header_currency">Devise</string>
+    <string name="csv_header_custom_type">Type personnalisé</string>
 
     <!-- À propos -->
     <string name="about">À propos</string>

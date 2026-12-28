@@ -92,6 +92,89 @@
     <string name="info_first">First view</string>
     <string name="info_format">Code format</string>
 
+    <!-- Cartes temporaires -->
+    <string name="tab_all">All</string>
+    <string name="tab_loyalty">Loyalty</string>
+    <string name="tab_temporary">Temporary</string>
+    <string name="type_label">Type</string>
+    <string name="type_all">All</string>
+    <string name="type_gift">Gift card</string>
+    <string name="type_cinema">Cinema</string>
+    <string name="type_festival">Festival</string>
+    <string name="type_museum">Museum</string>
+    <string name="type_transport">Transport</string>
+    <string name="type_other">Other</string>
+    <string name="kind_loyalty">Loyalty card</string>
+    <string name="kind_temporary">Temporary card</string>
+    <string name="ticket_name_label">Card or ticket name</string>
+    <string name="total_amount">Amount</string>
+    <string name="currency_desc">Currency: %1$s</string>
+    <string name="custom_type_label">Specify the type</string>
+    <string name="total_entries">Number of entries</string>
+    <string name="total_trips">Number of trips</string>
+    <string name="total_uses">Number of uses</string>
+    <string name="optional">Optional</string>
+    <string name="expiry_label">Expiry date</string>
+    <string name="expiry_clear">Clear the date</string>
+    <string name="amount_invalid">Enter an amount, such as 32.50.</string>
+    <string name="count_invalid">Enter a whole number.</string>
+    <string name="remaining_amount">Remaining balance</string>
+    <string name="remaining_entries">Entries left</string>
+    <string name="remaining_trips">Trips left</string>
+    <string name="remaining_uses">Uses left</string>
+    <string name="out_of">of %1$s</string>
+    <string name="use_amount">Record a use</string>
+    <string name="use_entry">Use one entry</string>
+    <string name="use_trip">Use one trip</string>
+    <string name="use_one">Use once</string>
+    <string name="mark_used">Mark as used</string>
+    <string name="use_amount_hint">%1$s, balance of %2$s</string>
+    <string name="amount_spent">Amount spent</string>
+    <string name="amount_too_high">The amount is higher than the balance.</string>
+    <string name="will_remain">%1$s will be left.</string>
+    <string name="will_be_archived">Nothing will be left: the card will be archived.</string>
+    <string name="whole_balance">Whole balance</string>
+    <string name="history">Uses</string>
+    <string name="use_saved">Use recorded</string>
+    <string name="used_and_archived">Card used and archived</string>
+    <string name="undo">Undo</string>
+    <string name="expires_on">Expires on %1$s</string>
+    <string name="expires_today">Expires today</string>
+    <string name="expired_on">Expired on %1$s</string>
+    <string name="archive">Archive</string>
+    <string name="archived">Archived</string>
+    <string name="card_archived">Card archived</string>
+    <string name="archived_on">Archived on %1$s</string>
+    <string name="archive_used">Used</string>
+    <string name="archive_expired">Expired</string>
+    <string name="archive_manual">Archived by you</string>
+    <string name="archive_hint">Used or expired cards are moved here automatically.</string>
+    <string name="archive_empty">No archived cards.</string>
+    <string name="restore">Restore</string>
+    <string name="restored">Card restored</string>
+    <string name="restored_use_undone">Card restored, last use undone</string>
+    <string name="delete_message_temporary">“%1$s” and its history will be deleted.</string>
+    <plurals name="count_entries">
+        <item quantity="one">%d entry</item>
+        <item quantity="other">%d entries</item>
+    </plurals>
+    <plurals name="count_trips">
+        <item quantity="one">%d trip</item>
+        <item quantity="other">%d trips</item>
+    </plurals>
+    <plurals name="count_uses">
+        <item quantity="one">%d use</item>
+        <item quantity="other">%d uses</item>
+    </plurals>
+    <plurals name="days_short">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="expires_in">
+        <item quantity="one">Expires in %d day</item>
+        <item quantity="other">Expires in %d days</item>
+    </plurals>
+
     <!-- Settings -->
     <string name="section_appearance">Appearance</string>
     <string name="theme">Theme</string>
@@ -135,7 +218,7 @@
 
     <string name="section_data">Data</string>
     <string name="export_csv">Export my cards (CSV)</string>
-    <string name="export_csv_hint">Name, number and format of each card. Logos are not included.</string>
+    <string name="export_csv_hint">Name, number and format of each card, with the balance and expiry date of temporary cards. Logos and history are not included.</string>
     <string name="import_csv">Import cards (CSV)</string>
     <string name="import_csv_hint">From a file exported by the app. Cards already in the app are skipped and logos are looked up automatically.</string>
     <plurals name="export_done">
@@ -151,6 +234,13 @@
     <string name="csv_header_name">Name</string>
     <string name="csv_header_number">Number</string>
     <string name="csv_header_format">Format</string>
+    <string name="csv_header_type">Type</string>
+    <string name="csv_header_total">Total</string>
+    <string name="csv_header_remaining">Remaining</string>
+    <string name="csv_header_expiry">Expiry</string>
+    <string name="csv_header_archived">Archived</string>
+    <string name="csv_header_currency">Currency</string>
+    <string name="csv_header_custom_type">Custom type</string>
 
     <!-- À propos -->
     <string name="about">About</string>

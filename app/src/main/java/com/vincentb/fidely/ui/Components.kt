@@ -125,6 +125,7 @@ fun rememberBrandColor(card: LoyaltyCard, enabled: Boolean): Int? {
 /**
  * Carte au format « carte bancaire » : fond à la couleur de l'enseigne, logo sur une pastille blanche,
  * nom en bas. Même dessin sur l'accueil, dans l'aperçu du widget et (en version Glance) dans le widget.
+ * Une carte temporaire se reconnaît à ses encoches de ticket ([ticket]) et peut afficher son solde ([info]).
  */
 @Composable
 fun WalletCard(
@@ -136,12 +137,21 @@ fun WalletCard(
     compact: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
+    ticket: Boolean = false,
+    info: String? = null,
     logo: @Composable (Modifier) -> Unit
 ) {
     val containerColor = brandColor?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceContainerHigh
     val contentColor = brandColor?.let { Color(CardColors.onColor(it)) } ?: MaterialTheme.colorScheme.onSurface
     val colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor)
-    val shape = if (compact) RoundedCornerShape(10.dp) else MaterialTheme.shapes.large
+    val shape = when {
+        compact -> RoundedCornerShape(10.dp)
+
+        // Encoches à la jonction du logo et du nom, ou à mi-hauteur sans nom.
+        ticket -> TicketShape(24.dp, TicketShape.Notches.Sides(if (showName) 0.67f else 0.5f))
+
+        else -> MaterialTheme.shapes.large
+    }
     val inner = if (compact) 4.dp else 10.dp
 
     val content: @Composable () -> Unit = {
@@ -166,14 +176,32 @@ fun WalletCard(
             }
             if (showName) {
                 Spacer(Modifier.height(if (compact) 2.dp else 6.dp))
-                Text(
-                    text = name,
-                    style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 2.dp)
-                )
+                Row(Modifier.padding(horizontal = 2.dp)) {
+                    Text(
+                        text = name,
+                        style = if (compact) {
+                            MaterialTheme.typography.labelSmall
+                        } else {
+                            MaterialTheme.typography.titleSmall
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .alignByBaseline()
+                    )
+                    if (info != null) {
+                        Text(
+                            text = info,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .padding(start = 6.dp)
+                                .alignByBaseline()
+                        )
+                    }
+                }
             }
         }
     }

@@ -27,6 +27,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.vincentb.fidely.ui.AboutScreen
 import com.vincentb.fidely.ui.AddEditScreen
+import com.vincentb.fidely.ui.ArchiveScreen
 import com.vincentb.fidely.ui.ChangelogScreen
 import com.vincentb.fidely.ui.DetailScreen
 import com.vincentb.fidely.ui.HomeScreen
@@ -99,7 +100,8 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
     ) {
         composable("home") {
             HomeScreen(
-                onAdd = { navController.navigate("add") },
+                onAdd = { temporary -> navController.navigate("add?$ARG_TEMPORARY=$temporary") },
+                onArchive = { navController.navigate("archive") },
                 onOpen = { id -> navController.navigate("detail/$id") },
                 onSettings = { navController.navigate("settings") }
             )
@@ -137,7 +139,21 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
         composable("widget_settings") {
             WidgetSettingsScreen(onDone = { navController.popBackStack() })
         }
-        composable("add") {
+        composable("archive") {
+            ArchiveScreen(
+                onBack = { navController.popBackStack() },
+                onOpen = { id -> navController.navigate("detail/$id") }
+            )
+        }
+        composable(
+            "add?$ARG_TEMPORARY={$ARG_TEMPORARY}",
+            arguments = listOf(
+                navArgument(ARG_TEMPORARY) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            )
+        ) {
             AddEditScreen(onClose = { navController.popBackStack() })
         }
         composable("edit/{cardId}", arguments = cardIdArg) {
@@ -171,5 +187,8 @@ private const val NAV_FADE_MS = 700
 
 private const val ARG_FROM_WIDGET = "fromWidget"
 private const val ARG_LICENSE = "license"
+
+/** Lu par EditViewModel : le formulaire s'ouvre sur « Carte temporaire ». */
+private const val ARG_TEMPORARY = "temporary"
 
 private fun NavBackStackEntry.openedFromWidget(): Boolean = arguments?.getBoolean(ARG_FROM_WIDGET) == true
