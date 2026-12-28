@@ -34,6 +34,10 @@ class LogoStore(private val context: Context, private val http: OkHttpClient) {
             ?.let { saveBitmap(it) }
     }
 
+    /** Range une image déjà lue (import). À appeler hors du thread principal. */
+    fun saveBytes(bytes: ByteArray): String? =
+        runCatching { decodeScaled(bytes, STORED_MAX_DIMENSION) }.getOrNull()?.let { saveBitmap(it) }
+
     suspend fun delete(fileName: String) = withContext(Dispatchers.IO) {
         file(context, fileName).delete()
     }

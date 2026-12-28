@@ -18,7 +18,7 @@
     <string name="settings">Paramètres</string>
     <string name="add_card">Ajouter une carte</string>
     <string name="home_empty_title">Aucune carte</string>
-    <string name="home_import">Importer un fichier CSV</string>
+    <string name="home_import">Importer mes cartes</string>
     <string name="home_no_match">Aucune carte ne correspond à « %1$s ».</string>
     <string name="search_placeholder">Rechercher une carte</string>
     <string name="search_clear">Effacer la recherche</string>
@@ -227,10 +227,10 @@
     <string name="landscape_fullscreen_hint">Affiche le code en plein écran quand vous tournez le téléphone. Désactivé, la carte reste en portrait.</string>
 
     <string name="section_data">Données</string>
-    <string name="export_csv">Exporter mes cartes (CSV)</string>
-    <string name="export_csv_hint">Nom, numéro et format de chaque carte, avec le solde et l\'expiration des cartes temporaires. Les logos et l\'historique ne sont pas inclus.</string>
-    <string name="import_csv">Importer des cartes (CSV)</string>
-    <string name="import_csv_hint">Depuis un fichier exporté par l\'application. Les cartes déjà présentes sont ignorées et les logos sont recherchés automatiquement.</string>
+    <string name="export_cards">Exporter mes cartes (ZIP)</string>
+    <string name="export_cards_hint">Toutes vos cartes, de fidélité et temporaires, avec leurs logos, épingles, soldes, dates d\'expiration et historique. Les réglages ne sont pas inclus.</string>
+    <string name="import_cards">Importer des cartes (ZIP ou CSV)</string>
+    <string name="import_cards_hint">ZIP : cartes et logos. CSV : cartes seules, les logos sont recherchés automatiquement. Les cartes déjà présentes sont ignorées.</string>
     <plurals name="export_done">
         <item quantity="one">%d carte exportée.</item>
         <item quantity="other">%d cartes exportées.</item>
@@ -252,6 +252,12 @@
     <string name="csv_header_currency">Devise</string>
     <string name="csv_header_custom_type">Type personnalisé</string>
     <string name="csv_header_pinned">Épinglée</string>
+    <string name="csv_header_created">Ajout</string>
+    <string name="csv_header_use_count">Consultations</string>
+    <string name="csv_header_last_used">Dernière consultation</string>
+    <string name="csv_header_keep_expired">Gardée après expiration</string>
+    <string name="csv_header_logo">Logo</string>
+    <string name="csv_header_uses">Utilisations</string>
 
     <!-- À propos -->
     <string name="about">À propos</string>
