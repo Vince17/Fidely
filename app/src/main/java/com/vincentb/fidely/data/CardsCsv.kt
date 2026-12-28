@@ -19,7 +19,8 @@ data class CsvCard(
     val expiresOn: Long? = null,
     val archivedAt: Long? = null,
     val currency: String? = null,
-    val customType: String? = null
+    val customType: String? = null,
+    val pinned: Boolean = false
 )
 
 /** Montant saisi (« 32,50 », « 32.5 », « 32 ») en centimes ; null s'il est vide, nul ou mal formé. */
@@ -34,7 +35,9 @@ fun parseCents(text: String): Long? = text.trim().replace(',', '.')
  * Lecture / écriture du fichier d'export.
  *
  * Format : `Nom;Numéro;Format`, suivi pour les cartes temporaires de
- * `Type;Total;Restant;Expiration;Archivage;Devise;Type personnalisé` (montants à point décimal, dates AAAA-MM-JJ, historique non inclus). Séparateur « ; » (celui qu'Excel attend en français), UTF-8 avec BOM
+ * `Type;Total;Restant;Expiration;Archivage;Devise;Type personnalisé` (montants à point décimal, dates AAAA-MM-JJ,
+ * historique non inclus), puis pour toutes `Épinglée` (1 ou vide).
+ * Séparateur « ; » (celui qu'Excel attend en français), UTF-8 avec BOM
  * pour qu'Excel affiche bien les accents. À l'import, on accepte aussi « , » et la tabulation,
  * avec ou sans ligne d'en-tête, et une 3e colonne absente (le format est alors deviné).
  */
@@ -42,6 +45,7 @@ object CardsCsv {
 
     private const val SEPARATOR = ';'
     private const val TEMPORARY_COLUMNS = 7
+    private const val PINNED_COLUMN = 3 + TEMPORARY_COLUMNS
     private const val BOM = '\uFEFF'
 
     /** Mots reconnus comme en-tête de la colonne « numéro », dans toutes les langues de l'application. */
@@ -50,7 +54,9 @@ object CardsCsv {
     fun write(cards: List<LoyaltyCard>, headers: List<String>): String = buildString {
         append(BOM)
         appendRow(headers)
-        cards.forEach { appendRow(listOf(it.name, it.code, it.format) + temporaryCells(it)) }
+        cards.forEach {
+            appendRow(listOf(it.name, it.code, it.format) + temporaryCells(it) + if (it.pinned) "1" else "")
+        }
     }
 
     private fun temporaryCells(card: LoyaltyCard): List<String> {
@@ -96,7 +102,12 @@ object CardsCsv {
             val code = row.getOrNull(1)?.let(::cleanCode).orEmpty()
             if (name.isEmpty() || code.isEmpty()) return@mapNotNull null
             withTemporaryCells(
-                CsvCard(name, code, row.getOrNull(2)?.trim()?.uppercase(Locale.ROOT)?.ifEmpty { null }),
+                CsvCard(
+                    name = name,
+                    code = code,
+                    format = row.getOrNull(2)?.trim()?.uppercase(Locale.ROOT)?.ifEmpty { null },
+                    pinned = row.getOrNull(PINNED_COLUMN)?.trim() == "1"
+                ),
                 row
             )
         }

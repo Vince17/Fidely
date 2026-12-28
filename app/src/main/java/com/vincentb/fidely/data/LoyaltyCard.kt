@@ -20,6 +20,7 @@ import androidx.room.PrimaryKey
  * @param archivedAt date d'archivage (ms), null si la carte est active
  * @param currency   devise du montant (code ISO), null = euro ou sans montant
  * @param customType type saisi librement quand [type] vaut [TemporaryType.OTHER]
+ * @param pinned     carte épinglée en haut de l'accueil (sans effet sur le widget)
  * @param keepExpired carte expirée puis restaurée à la main : ne plus l'archiver automatiquement
  */
 @Entity(tableName = "cards")
@@ -39,5 +40,6 @@ data class LoyaltyCard(
     val archivedAt: Long? = null,
     @ColumnInfo(defaultValue = "0") val keepExpired: Boolean = false,
     val currency: String? = null,
-    val customType: String? = null
+    val customType: String? = null,
+    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false
 )

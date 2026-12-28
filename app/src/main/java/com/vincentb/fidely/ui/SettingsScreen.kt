@@ -191,7 +191,8 @@ fun SettingsScreen(
         stringResource(R.string.csv_header_expiry),
         stringResource(R.string.csv_header_archived),
         stringResource(R.string.csv_header_currency),
-        stringResource(R.string.csv_header_custom_type)
+        stringResource(R.string.csv_header_custom_type),
+        stringResource(R.string.csv_header_pinned)
     )
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")

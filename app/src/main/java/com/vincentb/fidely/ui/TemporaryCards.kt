@@ -2,6 +2,7 @@ package com.vincentb.fidely.ui
 
 import android.content.res.Resources
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -166,17 +167,22 @@ fun TicketCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     status: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    pinned: Boolean = false,
     trailing: @Composable (() -> Unit)? = null
 ) {
     val resources = LocalResources.current
     val locale = LocalConfiguration.current.locales[0]
+    // Surface(onClick) ne gère pas l'appui long : le clic est posé sur le modifier, découpé à la forme du ticket.
     Surface(
-        onClick = onClick,
         shape = TICKET_SHAPE,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 92.dp)
+            .clip(TICKET_SHAPE)
+            .combinedClickable(onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
     ) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             Box(
@@ -202,12 +208,15 @@ fun TicketCard(
                     .heightIn(min = 92.dp)
                     .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)
             ) {
-                Text(
-                    name,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (pinned) PinnedMark()
+                    Text(
+                        name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 CardCode(card.code, MaterialTheme.typography.bodySmall)
                 Text(
                     typeLabel(card),

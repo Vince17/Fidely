@@ -33,6 +33,9 @@ interface CardDao {
     @Query("UPDATE cards SET useCount = useCount + 1, lastUsedAt = :now WHERE id = :id")
     suspend fun markUsed(id: Long, now: Long)
 
+    @Query("UPDATE cards SET pinned = :pinned WHERE id = :id")
+    suspend fun setPinned(id: Long, pinned: Boolean)
+
     @Insert
     suspend fun insert(card: LoyaltyCard): Long
 

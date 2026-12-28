@@ -37,6 +37,9 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
 
     suspend fun markUsed(id: Long) = dao.markUsed(id, System.currentTimeMillis())
 
+    /** Sans effet sur le widget : pas besoin de le redessiner. */
+    suspend fun setPinned(id: Long, pinned: Boolean) = dao.setPinned(id, pinned)
+
     fun observeUses(cardId: Long): Flow<List<CardUse>> = dao.observeUses(cardId)
 
     /** Décompte [amount] (centimes ou nombre). Renvoie faux si le solde est insuffisant. */
@@ -181,7 +184,8 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
                     expiresOn = row.expiresOn,
                     archivedAt = row.archivedAt,
                     currency = row.currency,
-                    customType = row.customType
+                    customType = row.customType,
+                    pinned = row.pinned
                 )
             )
             knownCodes += row.code

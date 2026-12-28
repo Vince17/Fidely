@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.widget.Toast
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -23,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
@@ -126,6 +128,7 @@ fun rememberBrandColor(card: LoyaltyCard, enabled: Boolean): Int? {
  * Carte au format « carte bancaire » : fond à la couleur de l'enseigne, logo sur une pastille blanche,
  * nom en bas. Même dessin sur l'accueil, dans l'aperçu du widget et (en version Glance) dans le widget.
  * Une carte temporaire se reconnaît à ses encoches de ticket ([ticket]) et peut afficher son solde ([info]).
+ * [pinned] ajoute une petite épingle devant le nom, là où rien d'autre ne distingue les cartes épinglées.
  */
 @Composable
 fun WalletCard(
@@ -139,6 +142,7 @@ fun WalletCard(
     onLongClickLabel: String? = null,
     ticket: Boolean = false,
     info: String? = null,
+    pinned: Boolean = false,
     logo: @Composable (Modifier) -> Unit
 ) {
     val containerColor = brandColor?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceContainerHigh
@@ -177,6 +181,7 @@ fun WalletCard(
             if (showName) {
                 Spacer(Modifier.height(if (compact) 2.dp else 6.dp))
                 Row(Modifier.padding(horizontal = 2.dp)) {
+                    if (pinned) PinnedMark(Modifier.align(Alignment.CenterVertically))
                     Text(
                         text = name,
                         style = if (compact) {
@@ -218,6 +223,22 @@ fun WalletCard(
     } else {
         Card(shape = shape, colors = colors, modifier = cardModifier) { content() }
     }
+}
+
+/** Épingle pleine si la carte est épinglée, en contour sinon. */
+@DrawableRes
+fun pinIcon(pinned: Boolean): Int = if (pinned) R.drawable.ic_pin_filled else R.drawable.ic_pin
+
+/** Petite épingle placée devant le nom d'une carte épinglée. */
+@Composable
+fun PinnedMark(modifier: Modifier = Modifier) {
+    Icon(
+        painterResource(R.drawable.ic_pin_filled),
+        contentDescription = stringResource(R.string.pinned),
+        modifier = modifier
+            .padding(end = 4.dp)
+            .size(14.dp)
+    )
 }
 
 /** Police du nom « Fidely » (Space Grotesk Bold, licence OFL). */
