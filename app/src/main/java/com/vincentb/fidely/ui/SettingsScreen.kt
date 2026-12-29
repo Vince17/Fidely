@@ -168,7 +168,7 @@ private val LANGUAGES = listOf(
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    onWidgetSettings: () -> Unit,
+    onWidgetSettings: (temporary: Boolean) -> Unit,
     onAbout: () -> Unit,
     viewModel: SettingsViewModel = viewModel()
 ) {
@@ -394,14 +394,26 @@ fun SettingsScreen(
                 onChange = { v -> update { it.copy(landscapeFullscreen = v) } }
             )
 
-            // ---------- Widget
+            // ---------- Widgets
             HorizontalDivider(Modifier.padding(top = 8.dp))
             SectionTitle(stringResource(R.string.section_widget))
             ClickableRow(
-                title = stringResource(R.string.widget_settings_open),
-                supporting = stringResource(R.string.widget_settings_open_hint),
+                title = stringResource(R.string.widget_settings_loyalty),
+                supporting = stringResource(R.string.widget_settings_loyalty_hint),
                 opensPage = true,
-                onClick = onWidgetSettings
+                onClick = { onWidgetSettings(false) }
+            )
+            ClickableRow(
+                title = stringResource(R.string.widget_settings_temporary),
+                supporting = stringResource(R.string.widget_settings_temporary_hint),
+                opensPage = true,
+                onClick = { onWidgetSettings(true) }
+            )
+            Text(
+                stringResource(R.string.widget_settings_long_press_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
             // ---------- Données

@@ -85,6 +85,12 @@ class MainActivity : AppCompatActivity() {
 private fun AppNavigation(pendingCardId: MutableState<Long?>) {
     val navController = rememberNavController()
     val cardIdArg = listOf(navArgument("cardId") { type = NavType.LongType })
+    val temporaryArg = listOf(
+        navArgument(ARG_TEMPORARY) {
+            type = NavType.BoolType
+            defaultValue = false
+        }
+    )
 
     NavHost(
         navController = navController,
@@ -109,7 +115,7 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
         composable("settings") {
             SettingsScreen(
                 onBack = { navController.popBackStack() },
-                onWidgetSettings = { navController.navigate("widget_settings") },
+                onWidgetSettings = { temporary -> navController.navigate("widget_settings?$ARG_TEMPORARY=$temporary") },
                 onAbout = { navController.navigate("about") }
             )
         }
@@ -136,8 +142,11 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
                 onBack = { navController.popBackStack() }
             )
         }
-        composable("widget_settings") {
-            WidgetSettingsScreen(onDone = { navController.popBackStack() })
+        composable("widget_settings?$ARG_TEMPORARY={$ARG_TEMPORARY}", arguments = temporaryArg) { entry ->
+            WidgetSettingsScreen(
+                onDone = { navController.popBackStack() },
+                temporary = entry.arguments?.getBoolean(ARG_TEMPORARY) == true
+            )
         }
         composable("archive") {
             ArchiveScreen(
@@ -145,15 +154,7 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
                 onOpen = { id -> navController.navigate("detail/$id") }
             )
         }
-        composable(
-            "add?$ARG_TEMPORARY={$ARG_TEMPORARY}",
-            arguments = listOf(
-                navArgument(ARG_TEMPORARY) {
-                    type = NavType.BoolType
-                    defaultValue = false
-                }
-            )
-        ) {
+        composable("add?$ARG_TEMPORARY={$ARG_TEMPORARY}", arguments = temporaryArg) {
             AddEditScreen(onClose = { navController.popBackStack() })
         }
         composable(
@@ -197,7 +198,7 @@ private const val ARG_LICENSE = "license"
 /** Lu par EditViewModel : billet à modifier directement, -1 pour la carte. */
 private const val ARG_TICKET = "ticketId"
 
-/** Lu par EditViewModel : le formulaire s'ouvre sur « Carte temporaire ». */
+/** Formulaire ouvert sur « Carte temporaire » (lu par EditViewModel), ou réglages du widget des cartes temporaires. */
 private const val ARG_TEMPORARY = "temporary"
 
 private fun NavBackStackEntry.openedFromWidget(): Boolean = arguments?.getBoolean(ARG_FROM_WIDGET) == true
