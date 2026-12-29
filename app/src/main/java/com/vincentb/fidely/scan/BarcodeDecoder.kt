@@ -1,11 +1,13 @@
 package com.vincentb.fidely.scan
 
 import com.google.zxing.BarcodeFormat
+import com.google.zxing.Binarizer
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.LuminanceSource
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 
 /** Image en niveaux de gris (un octet par pixel, sans remplissage en fin de ligne). */
@@ -52,7 +54,7 @@ class GrayImage(val pixels: ByteArray, val width: Int, val height: Int) {
 data class DecodedCode(val text: String, val format: String)
 
 /**
- * Lit les codes d'un flux d'images avec ZXing. À utiliser depuis un seul thread.
+ * Lit les codes d'un flux d'images, ou d'une image seule ([decodeStill]), avec ZXing. À utiliser depuis un seul thread.
  *
  * Chaque image est lue en taille réelle (codes-barres denses) puis réduite de moitié (codes 2D, que le bruit gêne).
  * ZXing ne lit les codes-barres que dans le sens des lignes et préfère les codes sombres sur clair :
@@ -87,14 +89,43 @@ class BarcodeDecoder {
         return found.takeIf { confirmed }
     }
 
-    private fun read(source: LuminanceSource): DecodedCode? = runCatching {
-        val result = reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
+    /**
+     * Lit une image seule, sans images suivantes pour se rattraper : toutes les tailles et tous les sens sont essayés.
+     * Un code-barres 1D doit là aussi être lu deux fois à l'identique, par deux essais différents.
+     */
+    fun decodeStill(image: GrayImage): DecodedCode? {
+        val scales = generateSequence(image) { it.halved() }
+            .take(STILL_SCALES)
+            .filter { it === image || minOf(it.width, it.height) >= MIN_STILL_SIZE }
+        val sources = scales.flatMap { scaled ->
+            sequence {
+                yield(scaled.toSource())
+                yield(scaled.rotated(90).toSource())
+                yield(scaled.toSource().invert())
+                yield(scaled.rotated(90).toSource().invert())
+            }
+        }
+        val seen = mutableSetOf<DecodedCode>()
+        return sources
+            .flatMap { sequenceOf(HybridBinarizer(it), GlobalHistogramBinarizer(it)) }
+            .mapNotNull { read(it) }
+            .firstOrNull { it.format in MATRIX_FORMATS || !seen.add(it) }
+    }
+
+    private fun read(source: LuminanceSource): DecodedCode? = read(HybridBinarizer(source))
+
+    private fun read(binarizer: Binarizer): DecodedCode? = runCatching {
+        val result = reader.decodeWithState(BinaryBitmap(binarizer))
         DecodedCode(result.text, result.barcodeFormat.name).takeIf { it.text.isNotEmpty() }
     }.getOrNull()
 
     private fun GrayImage.toSource() = PlanarYUVLuminanceSource(pixels, width, height, 0, 0, width, height, false)
 
     private companion object {
+        /** Image d'origine, moitié et quart. */
+        const val STILL_SCALES = 3
+        const val MIN_STILL_SIZE = 60
+
         /** Formats que l'application sait aussi redessiner. */
         val FORMATS = listOf(
             BarcodeFormat.QR_CODE,

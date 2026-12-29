@@ -4,7 +4,9 @@ Application Android (Kotlin, Jetpack Compose) pour ranger ses cartes de fidélit
 
 ## Fonctionnalités
 
-- **Scan** d'un QR code (et aussi des codes-barres courants : EAN, Code 128, etc., très fréquents sur les cartes de fidélité).
+- **Scan** d'un QR code (et aussi des codes-barres courants : EAN, Code 128, etc., très fréquents
+  sur les cartes de fidélité),
+  avec l'appareil photo ou depuis une image de la galerie (capture d'écran, photo).
 - **Stockage local** (base Room) : contenu du code, format, nom de l'enseigne, logo. Aucune donnée n'est envoyée nulle part, hormis la recherche de logo.
 - **Recherche de logo par le nom** : dès que vous tapez le nom, l'app interroge **Brandfetch** et propose, pour chaque
   enseigne trouvée, son icône et son logo complet en PNG ; le premier est présélectionné. Vous pouvez en choisir un

@@ -2,6 +2,7 @@ package com.vincentb.fidely.ui
 
 import android.app.Application
 import android.content.res.Resources
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
@@ -18,12 +19,15 @@ import com.vincentb.fidely.data.hasTickets
 import com.vincentb.fidely.data.parseCents
 import com.vincentb.fidely.logo.LogoCandidate
 import com.vincentb.fidely.logo.LogoChoice
+import com.vincentb.fidely.scan.readCodeFromImage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
@@ -72,6 +76,8 @@ data class EditUiState(
     val tickets: List<Ticket> = emptyList(),
     val codeTarget: CodeTarget = CodeTarget.CARD,
     val lastScan: TicketScan? = null,
+    /** Recherche d'un code dans une image de la galerie en cours. */
+    val readingImage: Boolean = false,
     /** Billet en cours de modification, enregistré dans [tickets] à la validation seulement. */
     val ticketDraft: Ticket? = null,
     /** Carte déjà présente au même nom : on demande s'il faut y ranger les nouveaux billets. */
@@ -125,6 +131,11 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     /** Vrai dès que l'utilisateur a choisi lui-même un logo : on n'écrase plus son choix automatiquement. */
     private var manualChoice = false
     private var searchJob: Job? = null
+    private var imageJob: Job? = null
+
+    /** L'image choisie dans la galerie ne contient aucun code lisible. */
+    private val _noCodeFound = Channel<Unit>(Channel.BUFFERED)
+    val noCodeFound = _noCodeFound.receiveAsFlow()
 
     val logoBackground: Boolean = (app as CardsApp).settings.settings.value.logoBackground
 
@@ -181,7 +192,29 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     }
 
     /** Code obtenu par le scanner ou par la saisie manuelle. */
-    fun onScanned(code: String, format: String) = _state.update { s ->
+    fun onScanned(code: String, format: String) {
+        cancelImageRead()
+        applyCode(code, format)
+    }
+
+    /** Lit le code d'une image de la galerie ; sans code, l'écran de scan reste ouvert et l'indique. */
+    fun scanImage(uri: Uri) {
+        cancelImageRead()
+        _state.update { it.copy(readingImage = true) }
+        imageJob = viewModelScope.launch {
+            val found = readCodeFromImage(getApplication(), uri)
+            _state.update { it.copy(readingImage = false) }
+            if (found != null) applyCode(found.text, found.format) else _noCodeFound.send(Unit)
+        }
+    }
+
+    /** L'écran de scan est quitté ou a déjà son code : le résultat de l'image ne doit plus rien changer. */
+    private fun cancelImageRead() {
+        imageJob?.cancel()
+        _state.update { it.copy(readingImage = false) }
+    }
+
+    private fun applyCode(code: String, format: String) = _state.update { s ->
         when (s.codeTarget) {
             CodeTarget.CARD -> s.copy(code = code, format = format, previousCode = null)
 
@@ -225,7 +258,10 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     }
 
     /** Quitte le scan ou la saisie d'un billet ; ceux déjà ajoutés restent. */
-    fun closeCodeStep() = _state.update { it.copy(codeTarget = CodeTarget.CARD) }
+    fun closeCodeStep() {
+        cancelImageRead()
+        _state.update { it.copy(codeTarget = CodeTarget.CARD) }
+    }
 
     fun editTicket(index: Int) = _state.update { it.copy(ticketDraft = it.tickets[index]) }
 
@@ -271,6 +307,7 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     fun setDescription(value: String) = _state.update { it.copy(description = value) }
 
     fun startManualEntry() {
+        cancelImageRead()
         _state.update { it.copy(manualEntry = true) }
     }
 
@@ -293,6 +330,7 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     /** Annule un changement de code en cours. Renvoie faux s'il n'y en avait pas. */
     fun cancelCodeChange(): Boolean {
         val previous = _state.value.previousCode ?: return false
+        cancelImageRead()
         _state.update { it.copy(code = previous, format = it.previousFormat, previousCode = null) }
         return true
     }

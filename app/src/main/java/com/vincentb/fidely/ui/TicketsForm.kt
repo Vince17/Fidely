@@ -35,6 +35,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -42,7 +44,11 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -244,10 +250,13 @@ fun AddTicketsStep(state: EditUiState, viewModel: EditViewModel) {
     val resources = LocalResources.current
     val haptics = LocalHapticFeedback.current
     val scan = state.lastScan
+    val snackbar = remember { SnackbarHostState() }
+    var picking by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(scan) {
         if (scan != null) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.scan_tickets_title)) },
@@ -269,7 +278,12 @@ fun AddTicketsStep(state: EditUiState, viewModel: EditViewModel) {
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                ScannerView(onCode = viewModel::onScanned, continuous = true, modifier = Modifier.fillMaxSize())
+                ScannerView(
+                    onCode = viewModel::onScanned,
+                    continuous = true,
+                    paused = picking || state.readingImage,
+                    modifier = Modifier.fillMaxSize()
+                )
                 if (scan != null) {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
@@ -298,6 +312,13 @@ fun AddTicketsStep(state: EditUiState, viewModel: EditViewModel) {
                 Text(
                     resources.getQuantityString(R.plurals.count_tickets, count, count),
                     style = MaterialTheme.typography.titleMedium
+                )
+                GalleryScanButton(
+                    reading = state.readingImage,
+                    viewModel = viewModel,
+                    snackbar = snackbar,
+                    onPicking = { picking = it },
+                    modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedButton(onClick = viewModel::startManualEntry, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.manual_entry_button))

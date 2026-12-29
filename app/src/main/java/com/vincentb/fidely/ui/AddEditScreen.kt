@@ -55,6 +55,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -179,7 +181,7 @@ fun AddEditScreen(onClose: () -> Unit, viewModel: EditViewModel = viewModel()) {
             onScanInstead = viewModel::startScan
         )
 
-        else -> ScanStep(onBackFromCodeStep, viewModel)
+        else -> ScanStep(state.readingImage, onBackFromCodeStep, viewModel)
     }
 }
 
@@ -196,7 +198,7 @@ private fun TicketCodeStep(state: EditUiState, viewModel: EditViewModel) {
             onScanInstead = viewModel::startScan
         )
 
-        draft != null -> ScanStep(viewModel::closeCodeStep, viewModel)
+        draft != null -> ScanStep(state.readingImage, viewModel::closeCodeStep, viewModel)
 
         else -> AddTicketsStep(state, viewModel)
     }
@@ -205,8 +207,11 @@ private fun TicketCodeStep(state: EditUiState, viewModel: EditViewModel) {
 /** Scan d'un seul code. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ScanStep(onBack: () -> Unit, viewModel: EditViewModel) {
+private fun ScanStep(readingImage: Boolean, onBack: () -> Unit, viewModel: EditViewModel) {
+    val snackbar = remember { SnackbarHostState() }
+    var picking by rememberSaveable { mutableStateOf(false) }
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.scan_title)) },
@@ -225,16 +230,26 @@ private fun ScanStep(onBack: () -> Unit, viewModel: EditViewModel) {
         ) {
             ScannerView(
                 onCode = viewModel::onScanned,
+                paused = picking || readingImage,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             )
-            OutlinedButton(
-                onClick = viewModel::startManualEntry,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-            ) { Text(stringResource(R.string.manual_entry_button)) }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(16.dp)
+            ) {
+                GalleryScanButton(
+                    reading = readingImage,
+                    viewModel = viewModel,
+                    snackbar = snackbar,
+                    onPicking = { picking = it },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(onClick = viewModel::startManualEntry, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.manual_entry_button))
+                }
+            }
         }
     }
 }

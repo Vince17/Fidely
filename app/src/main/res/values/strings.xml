@@ -35,6 +35,9 @@
     <!-- Scan / saisie -->
     <string name="scan_title">Scanner une carte</string>
     <string name="scan_hint">Placez le QR code ou le code-barres dans le cadre</string>
+    <string name="scan_gallery">Choisir une image dans la galerie</string>
+    <string name="scan_gallery_reading">Lecture de l\'image…</string>
+    <string name="scan_no_code">Aucun code détecté</string>
     <string name="camera_needed">L\'accès à la caméra est nécessaire pour scanner une carte.</string>
     <string name="camera_allow">Autoriser la caméra</string>
     <string name="manual_entry_button">Saisir le numéro manuellement</string>
