@@ -58,9 +58,10 @@ interface CardDao {
 
     /** Ajoute des cartes importées et leurs utilisations : toutes, ou aucune en cas d'erreur. Renvoie leurs identifiants. */
     @Transaction
-    suspend fun insertAll(cards: List<Pair<LoyaltyCard, List<CsvUse>>>): List<Long> = cards.map { (card, uses) ->
-        val id = insert(card)
+    suspend fun insertAll(cards: List<ImportedCard>, today: Long): List<Long> = cards.map { (card, uses, tickets) ->
+        val id = insert(card.withTickets(tickets, today))
         uses.forEach { insertUse(CardUse(cardId = id, amount = it.amount, usedAt = it.usedAt)) }
+        insertTickets(tickets.map { it.copy(cardId = id) })
         id
     }
 
@@ -89,7 +90,14 @@ interface CardDao {
         "UPDATE cards SET archivedAt = :now " +
             "WHERE type IS NOT NULL AND archivedAt IS NULL AND keepExpired = 0 AND expiresOn < :today"
     )
-    suspend fun archiveExpired(today: Long, now: Long): Int
+    suspend fun archiveExpiredCards(today: Long, now: Long): Int
+
+    /** Un billet expiré laisse d'abord la place aux suivants : la carte n'est archivée qu'avec le dernier. */
+    @Transaction
+    suspend fun archiveExpired(today: Long, now: Long): Int {
+        refreshTicketCards(today)
+        return archiveExpiredCards(today, now)
+    }
 
     @Query("UPDATE cards SET archivedAt = :now WHERE id = :id")
     suspend fun archive(id: Long, now: Long)
@@ -121,8 +129,12 @@ interface CardDao {
      */
     @Transaction
     suspend fun restore(cardId: Long, today: Long): Boolean {
-        val undone = getById(cardId)?.remaining == 0L && lastUse(cardId) != null
-        if (undone) undoLastUse(cardId)
+        val before = getById(cardId) ?: return false
+        val lastTicket = getTickets(cardId).filter { it.isUsed }.maxByOrNull { it.usedAt ?: 0 }
+        val undone = before.remaining == 0L && (lastTicket != null || lastUse(cardId) != null)
+        if (undone) {
+            if (lastTicket != null) unuseTicket(lastTicket, today) else undoLastUse(cardId)
+        }
         val card = getById(cardId) ?: return false
         update(card.copy(archivedAt = null, keepExpired = card.expiresOn != null && card.expiresOn < today))
         return undone
@@ -132,6 +144,87 @@ interface CardDao {
     @Transaction
     suspend fun updateEdited(card: LoyaltyCard, clearUses: Boolean) {
         if (clearUses) deleteUses(card.id)
+        deleteTickets(card.id)
         update(card)
+    }
+
+    // ----- Plusieurs billets sur une carte
+
+    @Query("SELECT * FROM tickets WHERE cardId = :cardId ORDER BY position, id")
+    fun observeTickets(cardId: Long): Flow<List<Ticket>>
+
+    @Query("SELECT * FROM tickets WHERE cardId = :cardId ORDER BY position, id")
+    suspend fun getTickets(cardId: Long): List<Ticket>
+
+    @Query("SELECT * FROM tickets ORDER BY cardId, position, id")
+    suspend fun getAllTickets(): List<Ticket>
+
+    @Query("SELECT * FROM tickets WHERE id = :id")
+    suspend fun getTicket(id: Long): Ticket?
+
+    @Insert
+    suspend fun insertTickets(tickets: List<Ticket>)
+
+    @Update
+    suspend fun updateTicket(ticket: Ticket)
+
+    @Query("DELETE FROM tickets WHERE cardId = :cardId")
+    suspend fun deleteTickets(cardId: Long)
+
+    @Query("SELECT * FROM cards WHERE ticketCount > 0 AND archivedAt IS NULL AND expiresOn < :today")
+    suspend fun getStaleTicketCards(today: Long): List<LoyaltyCard>
+
+    /** Met à jour les cartes dont le prochain billet vient d'expirer. */
+    @Transaction
+    suspend fun refreshTicketCards(today: Long) = getStaleTicketCards(today).forEach { card ->
+        val updated = card.withTickets(getTickets(card.id), today)
+        if (updated != card) update(updated)
+    }
+
+    /** Enregistre une carte et ses billets, qui remplacent les précédents. Renvoie l'identifiant de la carte. */
+    @Transaction
+    suspend fun saveWithTickets(card: LoyaltyCard, tickets: List<Ticket>, today: Long, now: Long): Long {
+        val updated = card.archivedByTickets(tickets, today, now).withTickets(tickets, today)
+        val id = if (card.id == 0L) insert(updated) else card.id.also { update(updated) }
+        deleteUses(id)
+        deleteTickets(id)
+        insertTickets(tickets.arranged().map { it.copy(cardId = id) })
+        return id
+    }
+
+    /** Renvoie vrai si c'était le dernier billet : la carte est alors archivée. */
+    @Transaction
+    suspend fun useTicket(ticketId: Long, today: Long, now: Long): Boolean {
+        val ticket = getTicket(ticketId) ?: return false
+        updateTicket(ticket.copy(usedAt = now))
+        val card = getById(ticket.cardId) ?: return false
+        val tickets = getTickets(card.id)
+        val updated = card.archivedByTickets(tickets, today, now).withTickets(tickets, today)
+        update(updated)
+        return updated.isArchived
+    }
+
+    /** Remet un billet parmi ceux à utiliser, et sa carte parmi les actives. */
+    @Transaction
+    suspend fun unuseTicket(ticket: Ticket, today: Long) {
+        updateTicket(ticket.copy(usedAt = null))
+        val card = getById(ticket.cardId) ?: return
+        update(card.copy(archivedAt = null).withTickets(getTickets(card.id), today))
+    }
+
+    /** Range [others] dans [card] : leurs billets deviennent les siens, et elles disparaissent. */
+    @Transaction
+    suspend fun group(card: LoyaltyCard, others: List<LoyaltyCard>, tickets: List<Ticket>, today: Long, now: Long) {
+        others.forEach { delete(it) }
+        saveWithTickets(card, tickets, today, now)
+    }
+
+    /** Annule un regroupement : la carte [before] et les [others] redeviennent ce qu'elles étaient. */
+    @Transaction
+    suspend fun ungroup(before: LoyaltyCard, others: List<LoyaltyCard>, tickets: List<Ticket>) {
+        deleteTickets(before.id)
+        update(before)
+        others.forEach { insert(it) }
+        insertTickets(tickets)
     }
 }

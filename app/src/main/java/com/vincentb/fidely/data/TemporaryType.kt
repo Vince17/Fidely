@@ -24,13 +24,15 @@ enum class TemporaryType(@StringRes val label: Int, val unit: BalanceUnit) {
  * @param expiresOn dernier jour de validité ([LocalDate.toEpochDay]), null si non renseigné
  * @param currency  devise du montant (code ISO), null si l'on ne décompte pas un montant
  * @param customType type saisi librement pour [TemporaryType.OTHER], null si non renseigné
+ * @param description détails d'un billet seul, null si non renseignés
  */
 data class TemporaryDetails(
     val type: TemporaryType,
     val total: Long?,
     val expiresOn: Long?,
     val currency: String?,
-    val customType: String?
+    val customType: String?,
+    val description: String?
 )
 
 /** Raison pour laquelle une carte est archivée. */

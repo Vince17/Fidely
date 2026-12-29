@@ -198,7 +198,9 @@ fun SettingsScreen(
         stringResource(R.string.csv_header_last_used),
         stringResource(R.string.csv_header_keep_expired),
         stringResource(R.string.csv_header_logo),
-        stringResource(R.string.csv_header_uses)
+        stringResource(R.string.csv_header_uses),
+        stringResource(R.string.csv_header_description),
+        stringResource(R.string.csv_header_tickets)
     )
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")

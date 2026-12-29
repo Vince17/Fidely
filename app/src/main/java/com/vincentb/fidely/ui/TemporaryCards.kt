@@ -67,6 +67,7 @@ import com.vincentb.fidely.data.TemporaryType
 import com.vincentb.fidely.data.daysLeft
 import com.vincentb.fidely.data.epochDayOf
 import com.vincentb.fidely.data.hasBalance
+import com.vincentb.fidely.data.hasTickets
 import com.vincentb.fidely.data.isArchived
 import com.vincentb.fidely.data.parseCents
 import java.text.NumberFormat
@@ -97,6 +98,7 @@ private fun LoyaltyCard.formatCents(cents: Long, locale: Locale): String = Numbe
 
 /** « 32,50 € », « 3 entrées », « 8 trajets »… */
 private fun LoyaltyCard.quantity(resources: Resources, locale: Locale, value: Long): String {
+    if (hasTickets) return resources.getQuantityString(R.plurals.count_tickets, value.toInt(), value.toInt())
     val plural = when (type?.unit) {
         BalanceUnit.AMOUNT -> return formatCents(value, locale)
         BalanceUnit.ENTRIES -> R.plurals.count_entries
@@ -113,14 +115,21 @@ fun balanceText(card: LoyaltyCard, resources: Resources, locale: Locale): String
 fun formatDay(epochDay: Long, locale: Locale): String =
     LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale))
 
-private fun expiryText(resources: Resources, locale: Locale, card: LoyaltyCard): String? {
+fun expiryText(resources: Resources, locale: Locale, card: LoyaltyCard): String? {
     val day = card.expiresOn ?: return null
     val left = card.daysLeft() ?: return null
     return when {
         left < 0 -> resources.getString(R.string.expired_on, formatDay(day, locale))
+
         left == 0L -> resources.getString(R.string.expires_today)
+
         left <= SOON_DAYS -> resources.getQuantityString(R.plurals.expires_in, left.toInt(), left.toInt())
-        else -> resources.getString(R.string.expires_on, formatDay(day, locale))
+
+        // Avec plusieurs billets, c'est la date du premier à expirer.
+        else -> resources.getString(
+            if (card.hasTickets) R.string.expires_from else R.string.expires_on,
+            formatDay(day, locale)
+        )
     }
 }
 
@@ -176,13 +185,58 @@ fun TicketCard(
     pinned: Boolean = false,
     trailing: @Composable (() -> Unit)? = null
 ) {
+    Column(modifier.fillMaxWidth()) {
+        TicketSurface(
+            card, name, brandColor, onClick, status, onLongClick, onLongClickLabel, pinned, trailing
+        )
+        // Tranches des billets suivants, comme une petite pile.
+        repeat((card.ticketCount - 1).coerceIn(0, MAX_EDGES)) { TicketEdge(brandColor, it + 1) }
+    }
+}
+
+/** Au plus deux tranches sous le premier billet, quel que soit leur nombre. */
+private const val MAX_EDGES = 2
+
+@Composable
+private fun TicketEdge(brandColor: Int?, depth: Int) {
+    val inset = 8.dp * depth
+    val stub = brandColor?.let { Color(it) } ?: MaterialTheme.colorScheme.surfaceContainerHighest
+    Row(
+        Modifier
+            .padding(start = inset, end = inset, top = 2.dp)
+            .fillMaxWidth()
+            .height(7.dp)
+            .clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+    ) {
+        Box(
+            Modifier
+                .width(STUB_WIDTH - inset)
+                .fillMaxHeight()
+                .background(stub.copy(alpha = if (depth == 1) 0.8f else 0.55f))
+        )
+    }
+}
+
+@Composable
+private fun TicketSurface(
+    card: LoyaltyCard,
+    name: String,
+    brandColor: Int?,
+    onClick: () -> Unit,
+    status: String?,
+    onLongClick: (() -> Unit)?,
+    onLongClickLabel: String?,
+    pinned: Boolean,
+    trailing: @Composable (() -> Unit)?
+) {
     val resources = LocalResources.current
     val locale = LocalConfiguration.current.locales[0]
     // Surface(onClick) ne gère pas l'appui long : le clic est posé sur le modifier, découpé à la forme du ticket.
     Surface(
         shape = TICKET_SHAPE,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 92.dp)
             .clip(TICKET_SHAPE)
@@ -221,7 +275,8 @@ fun TicketCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                CardCode(card.code, MaterialTheme.typography.bodySmall)
+                // Plusieurs billets, plusieurs numéros : ils sont sur la carte ouverte.
+                if (!card.hasTickets) CardCode(card.code, MaterialTheme.typography.bodySmall)
                 Text(
                     typeLabel(card),
                     style = MaterialTheme.typography.bodySmall,

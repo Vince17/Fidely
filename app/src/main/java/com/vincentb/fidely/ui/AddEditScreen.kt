@@ -145,6 +145,29 @@ fun AddEditScreen(onClose: () -> Unit, viewModel: EditViewModel = viewModel()) {
         viewModel.cancelCodeChange()
     }
 
+    if (state.codeTarget != CodeTarget.CARD) {
+        BackHandler(onBack = viewModel::closeCodeStep)
+        TicketCodeStep(state, viewModel)
+        return
+    }
+    state.ticketDraft?.let { ticket ->
+        val back = { if (!viewModel.cancelTicket()) onClose() }
+        BackHandler(onBack = back)
+        val groups = state.tickets.mapNotNull { it.groupName }.distinct()
+        TicketForm(ticket, groups, state.saving, viewModel, onBack = back)
+        return
+    }
+    state.sameStore?.let { card ->
+        SameStoreSheet(
+            card = card,
+            count = state.tickets.size.coerceAtLeast(1),
+            logoBackground = viewModel.logoBackground,
+            onAdd = viewModel::addToSameStore,
+            onSeparate = { viewModel.save(separate = true) },
+            onDismiss = viewModel::dismissSameStore
+        )
+    }
+
     when {
         state.code != null -> FormStep(state, viewModel, onBack = onClose)
 
@@ -156,39 +179,62 @@ fun AddEditScreen(onClose: () -> Unit, viewModel: EditViewModel = viewModel()) {
             onScanInstead = viewModel::startScan
         )
 
-        else -> Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.scan_title)) },
-                    navigationIcon = {
-                        IconButton(onClick = onBackFromCodeStep) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.back)
-                            )
-                        }
+        else -> ScanStep(onBackFromCodeStep, viewModel)
+    }
+}
+
+/** Scan ou saisie du code d'un billet : un nouveau, ou celui qui est en cours de modification. */
+@Composable
+private fun TicketCodeStep(state: EditUiState, viewModel: EditViewModel) {
+    val draft = state.ticketDraft?.takeIf { state.codeTarget == CodeTarget.TICKET }
+    when {
+        state.manualEntry -> ManualEntryStep(
+            initialCode = draft?.code.orEmpty(),
+            initialFormat = draft?.format,
+            onBack = viewModel::closeCodeStep,
+            onConfirm = viewModel::onScanned,
+            onScanInstead = viewModel::startScan
+        )
+
+        draft != null -> ScanStep(viewModel::closeCodeStep, viewModel)
+
+        else -> AddTicketsStep(state, viewModel)
+    }
+}
+
+/** Scan d'un seul code. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScanStep(onBack: () -> Unit, viewModel: EditViewModel) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.scan_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
-                )
-            }
-        ) { padding ->
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            ) {
-                ScannerView(
-                    onCode = viewModel::onScanned,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                )
-                OutlinedButton(
-                    onClick = viewModel::startManualEntry,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                ) { Text(stringResource(R.string.manual_entry_button)) }
-            }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            ScannerView(
+                onCode = viewModel::onScanned,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            )
+            OutlinedButton(
+                onClick = viewModel::startManualEntry,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp)
+            ) { Text(stringResource(R.string.manual_entry_button)) }
         }
     }
 }
@@ -225,14 +271,15 @@ private fun FormStep(state: EditUiState, viewModel: EditViewModel, onBack: () ->
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            CodePreview(
-                code = state.code.orEmpty(),
-                format = state.format,
-                onRescan = { viewModel.changeCode(manual = false) },
-                onEnterManually = { viewModel.changeCode(manual = true) }
-            )
-
-            KindSelector(temporary = state.temporary, onSelect = viewModel::setTemporary)
+            if (!state.hasTickets) {
+                CodePreview(
+                    code = state.code.orEmpty(),
+                    format = state.format,
+                    onRescan = { viewModel.changeCode(manual = false) },
+                    onEnterManually = { viewModel.changeCode(manual = true) }
+                )
+                KindSelector(temporary = state.temporary, onSelect = viewModel::setTemporary)
+            }
 
             OutlinedTextField(
                 value = state.name,
@@ -281,7 +328,7 @@ private fun FormStep(state: EditUiState, viewModel: EditViewModel, onBack: () ->
             }
 
             Button(
-                onClick = viewModel::save,
+                onClick = { viewModel.save() },
                 enabled = state.name.isNotBlank() && !state.saving && !state.totalInvalid,
                 modifier = Modifier.fillMaxWidth()
             ) { Text(stringResource(if (state.saving) R.string.saving else R.string.save)) }
@@ -315,6 +362,8 @@ private fun TemporaryFields(state: EditUiState, viewModel: EditViewModel) {
             TemporaryType.entries.forEach { type ->
                 FilterChip(
                     selected = type == state.type,
+                    // Plusieurs billets : pas de montant à décompter.
+                    enabled = !state.hasTickets || type.unit != BalanceUnit.AMOUNT,
                     onClick = { viewModel.setType(type) },
                     label = { Text(stringResource(type.label)) }
                 )
@@ -337,6 +386,25 @@ private fun TemporaryFields(state: EditUiState, viewModel: EditViewModel) {
         )
     }
 
+    if (state.hasTickets) {
+        TicketRows(state.tickets, onEdit = viewModel::editTicket, onRemove = viewModel::removeTicket)
+    } else {
+        TotalField(state, viewModel)
+    }
+    if (state.canAddTickets) AddTicketsButton(viewModel::addTickets)
+
+    ExpiryField(
+        day = state.commonExpiry,
+        onChange = viewModel::setExpiresOn,
+        label = stringResource(if (state.hasTickets) R.string.expiry_all_label else R.string.expiry_label),
+        hint = stringResource(if (state.mixedExpiry) R.string.expiry_mixed else R.string.optional)
+    )
+    if (!state.hasTickets) DescriptionField(state.description, viewModel::setDescription)
+}
+
+/** Montant ou nombre d'utilisations, facultatif. */
+@Composable
+private fun TotalField(state: EditUiState, viewModel: EditViewModel) {
     val isAmount = state.type.unit == BalanceUnit.AMOUNT
     OutlinedTextField(
         value = state.total,
@@ -377,8 +445,6 @@ private fun TemporaryFields(state: EditUiState, viewModel: EditViewModel) {
         ),
         modifier = Modifier.fillMaxWidth()
     )
-
-    ExpiryField(state.expiresOn, viewModel::setExpiresOn)
 }
 
 /** Devise du montant, en bout de champ : son symbole, et la liste au toucher. */
@@ -413,7 +479,12 @@ private fun currencyName(code: String, locale: Locale): String =
 /** Date choisie dans un calendrier ; la croix l'efface. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExpiryField(day: Long?, onChange: (Long?) -> Unit) {
+fun ExpiryField(
+    day: Long?,
+    onChange: (Long?) -> Unit,
+    label: String = stringResource(R.string.expiry_label),
+    hint: String = stringResource(R.string.optional)
+) {
     var picking by rememberSaveable { mutableStateOf(false) }
     val locale = LocalConfiguration.current.locales[0]
     Box {
@@ -421,8 +492,8 @@ private fun ExpiryField(day: Long?, onChange: (Long?) -> Unit) {
             value = day?.let { formatDay(it, locale) }.orEmpty(),
             onValueChange = {},
             readOnly = true,
-            label = { Text(stringResource(R.string.expiry_label)) },
-            supportingText = { Text(stringResource(R.string.optional)) },
+            label = { Text(label) },
+            supportingText = { Text(hint) },
             singleLine = true,
             trailingIcon = { Icon(painterResource(R.drawable.ic_calendar), contentDescription = null) },
             modifier = Modifier
@@ -431,8 +502,7 @@ private fun ExpiryField(day: Long?, onChange: (Long?) -> Unit) {
                 .clearAndSetSemantics {}
         )
         // Un champ en lecture seule garde les appuis pour lui : ce calque ouvre le calendrier.
-        val label = stringResource(R.string.expiry_label)
-        val value = day?.let { formatDay(it, locale) } ?: stringResource(R.string.optional)
+        val value = day?.let { formatDay(it, locale) } ?: hint
         Box(
             Modifier
                 .matchParentSize()
@@ -473,7 +543,7 @@ private fun ExpiryField(day: Long?, onChange: (Long?) -> Unit) {
 private const val DAY_MS = 86_400_000L
 
 @Composable
-private fun CodePreview(code: String, format: String, onRescan: () -> Unit, onEnterManually: () -> Unit) {
+fun CodePreview(code: String, format: String, onRescan: () -> Unit, onEnterManually: () -> Unit) {
     val bitmap by produceState<Bitmap?>(initialValue = null, code, format) {
         val rendered = withContext(Dispatchers.Default) { BarcodeRenderer.render(code, format, 512) }
         value = rendered

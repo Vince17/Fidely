@@ -49,8 +49,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -63,6 +65,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,10 +92,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vincentb.fidely.CardsApp
 import com.vincentb.fidely.R
 import com.vincentb.fidely.data.BY_EXPIRY
+import com.vincentb.fidely.data.CardRepository
 import com.vincentb.fidely.data.LoyaltyCard
 import com.vincentb.fidely.data.TemporaryType
 import com.vincentb.fidely.data.comparatorFor
+import com.vincentb.fidely.data.hasTickets
 import com.vincentb.fidely.data.isArchived
+import com.vincentb.fidely.data.isGroupable
 import com.vincentb.fidely.data.isTemporary
 import com.vincentb.fidely.data.numberedNames
 import com.vincentb.fidely.settings.AppSettings
@@ -144,6 +150,8 @@ data class HomeUiState(
     /** Noms numérotés des cartes homonymes, par identifiant. */
     val numberedNames: Map<Long, String> = emptyMap(),
     val archivedCount: Int = 0,
+    /** Cartes temporaires actives que l'on peut regrouper, sans tenir compte des filtres. */
+    val groupable: List<LoyaltyCard> = emptyList(),
     val settings: AppSettings = AppSettings()
 ) {
     /** Les résultats d'une recherche forment une seule liste ; sinon les cartes épinglées ont leur section. */
@@ -200,6 +208,7 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
             typeFilter = typeFilter,
             numberedNames = names,
             archivedCount = all.size - active.size,
+            groupable = active.filter { it.isGroupable },
             settings = settings
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
@@ -235,7 +244,10 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
     private val _importing = MutableStateFlow(false)
     val importing: StateFlow<Boolean> = _importing.asStateFlow()
 
-    private val _messages = Channel<(Resources) -> String>(Channel.BUFFERED)
+    /** Message à afficher, avec l'action qui l'annule ; [onDone] est appelé si elle n'a pas été demandée. */
+    class Message(val undo: (() -> Unit)? = null, val onDone: () -> Unit = {}, val text: (Resources) -> String)
+
+    private val _messages = Channel<Message>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
     fun import(uri: Uri) {
@@ -244,7 +256,7 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
         viewModelScope.launch {
             try {
                 val result = importCards(getApplication(), uri)
-                _messages.send { result.text(it) }
+                _messages.send(Message { result.text(it) })
             } finally {
                 _importing.value = false
             }
@@ -254,7 +266,23 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
     fun togglePin(card: LoyaltyCard) {
         viewModelScope.launch {
             (getApplication<Application>() as CardsApp).repository.setPinned(card.id, !card.pinned)
-            _messages.send { it.getString(if (card.pinned) R.string.card_unpinned else R.string.card_pinned) }
+            _messages.send(
+                Message { it.getString(if (card.pinned) R.string.card_unpinned else R.string.card_pinned) }
+            )
+        }
+    }
+
+    /** Range les billets des cartes [others] dans la carte [cardId]. */
+    fun group(cardId: Long, others: Set<Long>) {
+        val repository: CardRepository = (getApplication<Application>() as CardsApp).repository
+        viewModelScope.launch {
+            val grouping = repository.group(cardId, others) ?: return@launch
+            _messages.send(
+                Message(
+                    undo = { viewModelScope.launch { repository.undoGrouping(grouping) } },
+                    onDone = { repository.forgetGrouping(grouping) }
+                ) { it.getString(R.string.grouped) }
+            )
         }
     }
 
@@ -300,7 +328,35 @@ fun HomeScreen(
 
     LaunchedEffect(Unit) {
         // Le dernier message remplace le précédent, sans file d'attente.
-        viewModel.messages.collectLatest { snackbar.showSnackbar(it(resources)) }
+        viewModel.messages.collectLatest { message ->
+            var undone = false
+            try {
+                val result = snackbar.showSnackbar(
+                    message = message.text(resources),
+                    actionLabel = message.undo?.let { resources.getString(R.string.undo) },
+                    duration = if (message.undo != null) SnackbarDuration.Long else SnackbarDuration.Short
+                )
+                undone = result == SnackbarResult.ActionPerformed
+                if (undone) message.undo?.invoke()
+            } finally {
+                // Y compris quand un autre message ou un autre écran l'interrompt.
+                if (!undone) message.onDone()
+            }
+        }
+    }
+
+    var groupingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    state.groupable.firstOrNull { it.id == groupingId }?.let { card ->
+        GroupCardsSheet(
+            card = card,
+            candidates = state.groupable - card,
+            names = state.numberedNames,
+            onGroup = { others ->
+                groupingId = null
+                viewModel.group(card.id, others)
+            },
+            onDismiss = { groupingId = null }
+        )
     }
 
     Scaffold(
@@ -422,6 +478,8 @@ fun HomeScreen(
                         showPin = state.searching && card.pinned,
                         onOpen = { onOpen(card.id) },
                         onTogglePin = { viewModel.togglePin(card) },
+                        // Il faut au moins une autre carte à regrouper.
+                        onGroup = { groupingId = card.id }.takeIf { card.isGroupable && state.groupable.size > 1 },
                         modifier = Modifier.animateItem()
                     )
                 }
@@ -535,7 +593,7 @@ private fun ArchiveRow(count: Int, onClick: () -> Unit) {
     }
 }
 
-/** Carte de l'accueil : un appui l'ouvre, un appui long propose de l'épingler ou de copier son numéro. */
+/** Carte de l'accueil : un appui l'ouvre, un appui long propose de l'épingler, de copier son numéro ou de la regrouper. */
 @Composable
 private fun HomeCard(
     card: LoyaltyCard,
@@ -545,6 +603,7 @@ private fun HomeCard(
     showPin: Boolean,
     onOpen: () -> Unit,
     onTogglePin: () -> Unit,
+    onGroup: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -584,14 +643,27 @@ private fun HomeCard(
                     menuOpen = false
                 }
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.copy_number)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_copy), contentDescription = null) },
-                onClick = {
-                    copyCardCode(context, card.code)
-                    menuOpen = false
-                }
-            )
+            // Avec plusieurs billets, chaque numéro se copie depuis la carte ouverte.
+            if (!card.hasTickets) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.copy_number)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_copy), contentDescription = null) },
+                    onClick = {
+                        copyCardCode(context, card.code)
+                        menuOpen = false
+                    }
+                )
+            }
+            if (onGroup != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.group_with)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_group), contentDescription = null) },
+                    onClick = {
+                        onGroup()
+                        menuOpen = false
+                    }
+                )
+            }
         }
     }
 }
