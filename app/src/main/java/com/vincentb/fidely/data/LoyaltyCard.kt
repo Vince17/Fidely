@@ -21,6 +21,9 @@ import androidx.room.PrimaryKey
  * @param currency   devise du montant (code ISO), null = euro ou sans montant
  * @param customType type saisi librement quand [type] vaut [TemporaryType.OTHER]
  * @param pinned     carte épinglée en haut de l'accueil (sans effet sur le widget)
+ * @param description détails libres d'un billet seul (place, heure…) ; avec plusieurs billets, chacun a les siens
+ * @param ticketCount nombre de billets ([Ticket]) réunis, 0 pour une carte à un seul code. [total], [remaining],
+ * [expiresOn], [code] et [format] sont alors déduits des billets ([withTickets])
  * @param keepExpired carte expirée puis restaurée à la main : ne plus l'archiver automatiquement
  */
 @Entity(tableName = "cards")
@@ -41,5 +44,7 @@ data class LoyaltyCard(
     @ColumnInfo(defaultValue = "0") val keepExpired: Boolean = false,
     val currency: String? = null,
     val customType: String? = null,
-    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false
+    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
+    val description: String? = null,
+    @ColumnInfo(defaultValue = "0") val ticketCount: Int = 0
 )

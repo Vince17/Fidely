@@ -11,7 +11,10 @@ import com.vincentb.fidely.data.DEFAULT_CURRENCY
 import com.vincentb.fidely.data.LoyaltyCard
 import com.vincentb.fidely.data.TemporaryDetails
 import com.vincentb.fidely.data.TemporaryType
+import com.vincentb.fidely.data.Ticket
+import com.vincentb.fidely.data.arranged
 import com.vincentb.fidely.data.currencyFor
+import com.vincentb.fidely.data.hasTickets
 import com.vincentb.fidely.data.parseCents
 import com.vincentb.fidely.logo.LogoCandidate
 import com.vincentb.fidely.logo.LogoChoice
@@ -24,6 +27,21 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
+
+/** À quoi sert le code en cours de scan ou de saisie. */
+enum class CodeTarget {
+    /** Le code de la carte. */
+    CARD,
+
+    /** Des billets à ajouter, l'un après l'autre. */
+    NEW_TICKETS,
+
+    /** Le code du billet en cours de modification. */
+    TICKET
+}
+
+/** Dernier code lu en ajoutant des billets : ajouté, ou déjà dans la carte ([number] : son rang). */
+data class TicketScan(val number: Int, val added: Boolean)
 
 data class EditUiState(
     val isEditing: Boolean = false,
@@ -48,6 +66,16 @@ data class EditUiState(
     /** Type saisi librement quand [type] vaut « Autre » (facultatif). */
     val customType: String = "",
     val expiresOn: Long? = null,
+    /** Description du billet, quand la carte n'en a qu'un (facultatif). */
+    val description: String = "",
+    /** Billets de la carte quand elle en réunit plusieurs, vide sinon (le code est alors [code]). */
+    val tickets: List<Ticket> = emptyList(),
+    val codeTarget: CodeTarget = CodeTarget.CARD,
+    val lastScan: TicketScan? = null,
+    /** Billet en cours de modification, enregistré dans [tickets] à la validation seulement. */
+    val ticketDraft: Ticket? = null,
+    /** Carte déjà présente au même nom : on demande s'il faut y ranger les nouveaux billets. */
+    val sameStore: LoyaltyCard? = null,
     val candidates: List<LogoCandidate> = emptyList(),
     val searching: Boolean = false,
     val logo: LogoChoice = LogoChoice.None,
@@ -66,6 +94,19 @@ data class EditUiState(
 
     val totalInvalid: Boolean get() = temporary && total.isNotBlank() && totalValue == null
 
+    val hasTickets: Boolean get() = tickets.isNotEmpty()
+
+    /** Un montant ou plusieurs entrées se décomptent sur un seul code : pas d'autres billets dans ce cas. */
+    val canAddTickets: Boolean
+        get() = temporary && type.unit != BalanceUnit.AMOUNT &&
+            (hasTickets || total.isBlank() || totalValue == 1L)
+
+    /** Expiration affichée : celle de la carte, ou celle de tous ses billets s'ils ont la même. */
+    val commonExpiry: Long?
+        get() = if (hasTickets) tickets.map { it.expiresOn }.distinct().singleOrNull() else expiresOn
+
+    val mixedExpiry: Boolean get() = tickets.map { it.expiresOn }.distinct().size > 1
+
     private companion object {
         const val MAX_COUNT_DIGITS = 4
     }
@@ -78,9 +119,14 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     private val editingId: Long? = savedState.get<Long>("cardId")
     private var existing: LoyaltyCard? = null
 
+    /** Billet à modifier directement (depuis sa description) : l'enregistrer enregistre la carte et ferme l'écran. */
+    private val directTicketId: Long? = savedState.get<Long>("ticketId")?.takeIf { it > 0 }
+
     /** Vrai dès que l'utilisateur a choisi lui-même un logo : on n'écrase plus son choix automatiquement. */
     private var manualChoice = false
     private var searchJob: Job? = null
+
+    val logoBackground: Boolean = (app as CardsApp).settings.settings.value.logoBackground
 
     private val _state = MutableStateFlow(
         EditUiState(
@@ -97,6 +143,7 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         if (editingId != null) {
             viewModelScope.launch {
                 val card = repository.getById(editingId) ?: return@launch
+                val tickets = if (card.hasTickets) repository.getTickets(card.id) else emptyList()
                 existing = card
                 manualChoice = true
                 _state.update {
@@ -108,7 +155,7 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
                         temporary = card.type != null,
                         type = card.type ?: it.type,
                         total = when {
-                            card.total == null -> ""
+                            card.total == null || card.hasTickets -> ""
 
                             card.type?.unit == BalanceUnit.AMOUNT ->
                                 BigDecimal.valueOf(card.total, 2).toPlainString().replace('.', ',')
@@ -116,6 +163,9 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
                             else -> card.total.toString()
                         },
                         expiresOn = card.expiresOn,
+                        description = card.description.orEmpty(),
+                        tickets = tickets,
+                        ticketDraft = tickets.firstOrNull { ticket -> ticket.id == directTicketId },
                         currency = if (card.type?.unit == BalanceUnit.AMOUNT) {
                             card.currency ?: DEFAULT_CURRENCY
                         } else {
@@ -131,9 +181,94 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
     }
 
     /** Code obtenu par le scanner ou par la saisie manuelle. */
-    fun onScanned(code: String, format: String) {
-        _state.update { it.copy(code = code, format = format, previousCode = null) }
+    fun onScanned(code: String, format: String) = _state.update { s ->
+        when (s.codeTarget) {
+            CodeTarget.CARD -> s.copy(code = code, format = format, previousCode = null)
+
+            CodeTarget.NEW_TICKETS -> s.withNewTicket(code, format)
+
+            CodeTarget.TICKET -> s.copy(
+                ticketDraft = s.ticketDraft?.copy(code = code, format = format),
+                codeTarget = CodeTarget.CARD
+            )
+        }
     }
+
+    private fun EditUiState.withNewTicket(code: String, format: String): EditUiState {
+        val current = tickets.ifEmpty { listOf(singleTicket() ?: return this) }
+        val known = current.indexOfFirst { it.code == code }
+        // Saisie manuelle : un numéro à la fois, puis retour au formulaire.
+        val target = if (manualEntry) CodeTarget.CARD else codeTarget
+        if (known >= 0) return copy(lastScan = TicketScan(known + 1, added = false), codeTarget = target)
+        val all = (current + Ticket(code = code, format = format, expiresOn = commonExpiry)).arranged()
+        return copy(
+            tickets = all,
+            total = "",
+            lastScan = TicketScan(all.indexOfFirst { it.code == code } + 1, added = true),
+            codeTarget = target
+        )
+    }
+
+    /** Le code du formulaire, sous forme de billet. */
+    private fun EditUiState.singleTicket(): Ticket? = code?.let {
+        Ticket(code = it, format = format, description = description.cleaned(), expiresOn = expiresOn)
+    }
+
+    private fun String.cleaned(): String? = trim().ifEmpty { null }
+
+    fun addTickets() = _state.update {
+        it.copy(codeTarget = CodeTarget.NEW_TICKETS, manualEntry = false, lastScan = null)
+    }
+
+    fun changeTicketCode(manual: Boolean) = _state.update {
+        it.copy(codeTarget = CodeTarget.TICKET, manualEntry = manual)
+    }
+
+    /** Quitte le scan ou la saisie d'un billet ; ceux déjà ajoutés restent. */
+    fun closeCodeStep() = _state.update { it.copy(codeTarget = CodeTarget.CARD) }
+
+    fun editTicket(index: Int) = _state.update { it.copy(ticketDraft = it.tickets[index]) }
+
+    fun updateTicket(change: (Ticket) -> Ticket) = _state.update { it.copy(ticketDraft = it.ticketDraft?.let(change)) }
+
+    /** Abandonne les modifications du billet. Renvoie faux s'il faut fermer l'écran, ouvert pour ce seul billet. */
+    fun cancelTicket(): Boolean {
+        if (directTicketId != null) return false
+        _state.update { it.copy(ticketDraft = null) }
+        return true
+    }
+
+    fun saveTicket() {
+        _state.update { s ->
+            val draft = s.ticketDraft ?: return@update s
+            val saved = draft.copy(
+                label = draft.label?.cleaned(),
+                groupName = draft.groupName?.cleaned(),
+                description = draft.description?.cleaned()
+            )
+            s.copy(
+                tickets = s.tickets.map { if (it.position == draft.position) saved else it }.arranged(),
+                // Modification directe : le formulaire du billet reste affiché le temps d'enregistrer.
+                ticketDraft = draft.takeIf { directTicketId != null }
+            )
+        }
+        if (directTicketId != null) save()
+    }
+
+    /** Avec un seul billet restant, la carte redevient une carte ordinaire. */
+    fun removeTicket(index: Int) = _state.update { s ->
+        val left = s.tickets.filterIndexed { i, _ -> i != index }.arranged()
+        val last = left.singleOrNull() ?: return@update s.copy(tickets = left)
+        s.copy(
+            tickets = emptyList(),
+            code = last.code,
+            format = last.format,
+            description = last.description.orEmpty(),
+            expiresOn = last.expiresOn
+        )
+    }
+
+    fun setDescription(value: String) = _state.update { it.copy(description = value) }
 
     fun startManualEntry() {
         _state.update { it.copy(manualEntry = true) }
@@ -175,7 +310,9 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
 
     fun setCustomType(value: String) = _state.update { it.copy(customType = value.take(MAX_TYPE_LENGTH)) }
 
-    fun setExpiresOn(day: Long?) = _state.update { it.copy(expiresOn = day) }
+    fun setExpiresOn(day: Long?) = _state.update { s ->
+        s.copy(expiresOn = day, tickets = s.tickets.map { it.copy(expiresOn = day) })
+    }
 
     fun onNameChange(value: String) {
         _state.update { it.copy(name = value) }
@@ -222,25 +359,50 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         _state.update { it.copy(logo = choice) }
     }
 
-    fun save() {
+    fun dismissSameStore() = _state.update { it.copy(sameStore = null) }
+
+    /** Range les nouveaux billets dans la carte de la même enseigne. */
+    fun addToSameStore() {
+        val s = _state.value
+        val card = s.sameStore ?: return
+        val tickets = s.tickets.ifEmpty { listOfNotNull(s.singleTicket()) }
+        _state.update { it.copy(sameStore = null, saving = true) }
+        viewModelScope.launch {
+            repository.addTickets(card.id, tickets)
+            _state.update { it.copy(saving = false, finished = true) }
+        }
+    }
+
+    private fun EditUiState.cleanCustomType(): String? = customType.cleaned().takeIf { type == TemporaryType.OTHER }
+
+    /** @param separate vrai pour créer une autre carte, même si l'enseigne en a déjà une */
+    fun save(separate: Boolean = false) {
         val s = _state.value
         val code = s.code ?: return
         if (s.name.isBlank() || s.saving || s.totalInvalid) return
 
-        _state.update { it.copy(saving = true) }
+        _state.update { it.copy(saving = true, sameStore = null) }
         viewModelScope.launch {
+            if (!s.isEditing && !separate && s.canAddTickets) {
+                val sameStore = repository.findSameStore(s.name, s.type, s.cleanCustomType())
+                if (sameStore != null) {
+                    _state.update { it.copy(saving = false, sameStore = sameStore) }
+                    return@launch
+                }
+            }
             val details = if (s.temporary) {
                 TemporaryDetails(
                     type = s.type,
                     total = s.totalValue,
                     expiresOn = s.expiresOn,
                     currency = s.currency.takeIf { s.type.unit == BalanceUnit.AMOUNT },
-                    customType = s.customType.trim().takeIf { s.type == TemporaryType.OTHER && it.isNotEmpty() }
+                    customType = s.cleanCustomType(),
+                    description = s.description.cleaned()
                 )
             } else {
                 null
             }
-            val logoOk = repository.save(existing, s.name.trim(), code, s.format, s.logo, details)
+            val logoOk = repository.save(existing, s.name.trim(), code, s.format, s.logo, details, s.tickets)
             _state.update { it.copy(saving = false, finished = true, logoWarning = !logoOk) }
         }
     }

@@ -156,7 +156,13 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
         ) {
             AddEditScreen(onClose = { navController.popBackStack() })
         }
-        composable("edit/{cardId}", arguments = cardIdArg) {
+        composable(
+            "edit/{cardId}?$ARG_TICKET={$ARG_TICKET}",
+            arguments = cardIdArg + navArgument(ARG_TICKET) {
+                type = NavType.LongType
+                defaultValue = -1L
+            }
+        ) {
             AddEditScreen(onClose = { navController.popBackStack() })
         }
         composable(
@@ -168,7 +174,7 @@ private fun AppNavigation(pendingCardId: MutableState<Long?>) {
         ) {
             DetailScreen(
                 onBack = { navController.popBackStack() },
-                onEdit = { id -> navController.navigate("edit/$id") }
+                onEdit = { id, ticketId -> navController.navigate("edit/$id?$ARG_TICKET=${ticketId ?: -1L}") }
             )
         }
     }
@@ -187,6 +193,9 @@ private const val NAV_FADE_MS = 700
 
 private const val ARG_FROM_WIDGET = "fromWidget"
 private const val ARG_LICENSE = "license"
+
+/** Lu par EditViewModel : billet à modifier directement, -1 pour la carte. */
+private const val ARG_TICKET = "ticketId"
 
 /** Lu par EditViewModel : le formulaire s'ouvre sur « Carte temporaire ». */
 private const val ARG_TEMPORARY = "temporary"

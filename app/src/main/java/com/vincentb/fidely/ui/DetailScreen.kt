@@ -97,9 +97,13 @@ import com.vincentb.fidely.R
 import com.vincentb.fidely.barcode.BarcodeRenderer
 import com.vincentb.fidely.data.CardUse
 import com.vincentb.fidely.data.LoyaltyCard
+import com.vincentb.fidely.data.Ticket
 import com.vincentb.fidely.data.hasBalance
+import com.vincentb.fidely.data.hasTickets
 import com.vincentb.fidely.data.isArchived
+import com.vincentb.fidely.data.isExpired
 import com.vincentb.fidely.data.isTemporary
+import com.vincentb.fidely.data.isUsed
 import com.vincentb.fidely.data.numberedNames
 import com.vincentb.fidely.logo.CardColors
 import com.vincentb.fidely.logo.LogoColors
@@ -111,6 +115,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -122,7 +127,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-class DetailViewModel(app: Application, savedState: SavedStateHandle) : AndroidViewModel(app) {
+class DetailViewModel(app: Application, private val savedState: SavedStateHandle) : AndroidViewModel(app) {
     private val repository = (app as CardsApp).repository
     private val cardId: Long = savedState.get<Long>("cardId") ?: -1L
 
@@ -161,6 +166,50 @@ class DetailViewModel(app: Application, savedState: SavedStateHandle) : AndroidV
     /** Utilisations d'une carte temporaire, les plus récentes d'abord. */
     val uses: StateFlow<List<CardUse>> = repository.observeUses(cardId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Billets de la carte si elle en réunit plusieurs, vide sinon. */
+    val tickets: StateFlow<List<Ticket>> = repository.observeTickets(cardId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Billet affiché : le dernier choisi, sinon le premier encore valable. */
+    val selectedTicket: StateFlow<Ticket?> = combine(
+        tickets,
+        savedState.getStateFlow<Long?>(KEY_TICKET, null)
+    ) { all, id ->
+        all.firstOrNull { it.id == id }
+            ?: all.firstOrNull { !it.isUsed && !it.isExpired() }
+            ?: all.firstOrNull { !it.isUsed }
+            ?: all.firstOrNull()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun selectTicket(ticket: Ticket) {
+        savedState[KEY_TICKET] = ticket.id
+    }
+
+    /** Marque le billet affiché comme utilisé, puis présente le suivant : même groupe d'abord. */
+    fun useTicket() {
+        val used = selectedTicket.value ?: return
+        val left = tickets.value.filter { !it.isUsed && it.id != used.id }
+        val valid = left.filterNot { it.isExpired() }.ifEmpty { left }
+        val next = valid.firstOrNull { it.groupName == used.groupName } ?: valid.firstOrNull() ?: used
+        viewModelScope.launch {
+            val archived = repository.useTicket(used.id)
+            selectTicket(next)
+            _messages.send(
+                Message(if (archived) R.string.used_and_archived else R.string.ticket_used) {
+                    viewModelScope.launch {
+                        repository.unuseTicket(used.id)
+                        selectTicket(used)
+                    }
+                }
+            )
+        }
+    }
+
+    fun unuseTicket() {
+        val ticket = selectedTicket.value ?: return
+        viewModelScope.launch { repository.unuseTicket(ticket.id) }
+    }
 
     /** Message à afficher, avec l'action qui annule ce qui vient d'être fait (null : rien à annuler). */
     data class Message(@StringRes val text: Int, val undo: (() -> Unit)? = null)
@@ -218,11 +267,19 @@ class DetailViewModel(app: Application, savedState: SavedStateHandle) : AndroidV
             onDone()
         }
     }
+
+    private companion object {
+        const val KEY_TICKET = "ticket"
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailViewModel = viewModel()) {
+fun DetailScreen(
+    onBack: () -> Unit,
+    onEdit: (cardId: Long, ticketId: Long?) -> Unit,
+    viewModel: DetailViewModel = viewModel()
+) {
     val card by viewModel.card.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val previousUse by viewModel.previousUse.collectAsStateWithLifecycle()
@@ -232,6 +289,9 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
     var enterAmount by rememberSaveable { mutableStateOf(false) }
     val numberedName by viewModel.numberedName.collectAsStateWithLifecycle()
     val uses by viewModel.uses.collectAsStateWithLifecycle()
+    val tickets by viewModel.tickets.collectAsStateWithLifecycle()
+    val selectedTicket by viewModel.selectedTicket.collectAsStateWithLifecycle()
+    var description by remember { mutableStateOf<TicketDescription?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
 
@@ -261,7 +321,8 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
     if (current0 != null && (rotatedFullscreen || fullscreenRequested)) {
         BackHandler(enabled = !rotatedFullscreen) { fullscreenRequested = false }
         FullscreenBarcode(
-            card = current0,
+            card = selectedTicket?.takeIf { current0.hasTickets }
+                ?.let { current0.copy(code = it.code, format = it.format) } ?: current0,
             onTap = { if (!rotatedFullscreen) fullscreenRequested = false }
         )
         return
@@ -302,7 +363,7 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
                         IconButton(onClick = { showInfo = true }) {
                             Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.info))
                         }
-                        IconButton(onClick = { onEdit(c.id) }) {
+                        IconButton(onClick = { onEdit(c.id, null) }) {
                             Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit))
                         }
                         // Un billet à usage unique a déjà « Marquer comme utilisé ».
@@ -332,7 +393,8 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
         }
     ) { padding ->
         val c = card
-        if (c != null && c.isTemporary) {
+        val ticket = selectedTicket
+        if (c != null && c.isTemporary && (ticket != null || !c.hasTickets)) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 Column(
                     verticalArrangement = Arrangement.SpaceBetween,
@@ -341,12 +403,54 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
                         // Le panneau touche le bas de l'écran quand tout tient, et suit le contenu sinon.
                         .heightIn(min = maxHeight)
                 ) {
+                    if (c.hasTickets && ticket != null) {
+                        val showDescription = { t: Ticket ->
+                            description = TicketDescription(
+                                title = t.label ?: resources.getString(R.string.ticket_default_name, t.position + 1),
+                                group = t.groupName,
+                                text = t.description.orEmpty(),
+                                ticketId = t.id
+                            )
+                        }
+                        TicketsContent(
+                            card = c,
+                            name = numberedName ?: c.name,
+                            tickets = tickets,
+                            selected = ticket,
+                            background = background,
+                            onSelect = viewModel::selectTicket,
+                            onShowDescription = showDescription,
+                            onBarcodeClick = { fullscreenRequested = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = padding.calculateTopPadding())
+                        )
+                        TicketsPanel(
+                            card = c,
+                            tickets = tickets,
+                            selected = ticket,
+                            onSelect = viewModel::selectTicket,
+                            onUse = viewModel::useTicket,
+                            onUnuse = viewModel::unuseTicket,
+                            onRestore = viewModel::restore,
+                            onShowDescription = showDescription
+                        )
+                        return@Column
+                    }
                     DetailContent(
                         card = c,
                         name = numberedName ?: c.name,
                         landscapeFullscreen = settings.landscapeFullscreen,
                         onBarcodeClick = { fullscreenRequested = true },
                         compact = true,
+                        onShowDescription = {
+                            description = TicketDescription(
+                                title = numberedName ?: c.name,
+                                group = null,
+                                text = c.description.orEmpty(),
+                                ticketId = null
+                            )
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = padding.calculateTopPadding())
@@ -360,7 +464,7 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
                     )
                 }
             }
-        } else if (c != null) {
+        } else if (c != null && !c.isTemporary) {
             DetailContent(
                 card = c,
                 name = numberedName ?: c.name,
@@ -392,6 +496,16 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
             onDismiss = { enterAmount = false }
         )
     }
+    description?.let { shown ->
+        TicketDescriptionDialog(
+            shown,
+            onEdit = {
+                description = null
+                current?.let { onEdit(it.id, shown.ticketId) }
+            },
+            onDismiss = { description = null }
+        )
+    }
     if (showInfo && current != null) {
         CardInfoDialog(
             card = current,
@@ -406,7 +520,11 @@ fun DetailScreen(onBack: () -> Unit, onEdit: (Long) -> Unit, viewModel: DetailVi
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.delete_title)) },
             text = {
-                val message = if (current.isTemporary) R.string.delete_message_temporary else R.string.delete_message
+                val message = when {
+                    current.hasTickets -> R.string.delete_message_tickets
+                    current.isTemporary -> R.string.delete_message_temporary
+                    else -> R.string.delete_message
+                }
                 Text(stringResource(message, numberedName ?: current.name))
             },
             confirmButton = {
@@ -429,13 +547,9 @@ private fun DetailContent(
     landscapeFullscreen: Boolean,
     onBarcodeClick: () -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false
+    compact: Boolean = false,
+    onShowDescription: () -> Unit = {}
 ) {
-    val bitmap by produceState<Bitmap?>(initialValue = null, card.code, card.format) {
-        val rendered = withContext(Dispatchers.Default) { BarcodeRenderer.render(card.code, card.format) }
-        value = rendered
-    }
-
     Column(
         modifier = modifier.padding(horizontal = 24.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -460,11 +574,32 @@ private fun DetailContent(
             textAlign = TextAlign.Center
         )
 
+        BarcodePanel(card, compact, onBarcodeClick)
+
+        CardNumber(card.code, onShowDescription.takeIf { card.description != null })
+        Text(
+            // Sans plein écran en paysage, seul le toucher reste proposé.
+            stringResource(if (landscapeFullscreen) R.string.fullscreen_hint else R.string.fullscreen_hint_tap),
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(bottom = 24.dp)
+        )
+    }
+}
+
+/** Code sur fond blanc ; le toucher l'affiche en plein écran. */
+@Composable
+fun BarcodePanel(card: LoyaltyCard, compact: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val bitmap by produceState<Bitmap?>(initialValue = null, card.code, card.format) {
+        val rendered = withContext(Dispatchers.Default) { BarcodeRenderer.render(card.code, card.format) }
+        value = rendered
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = Color.White,
             shadowElevation = 4.dp,
-            onClick = onBarcodeClick,
+            onClick = onClick,
             modifier = Modifier
                 // Avec le panneau en dessous, un code carré ne doit pas prendre tout l'écran.
                 .widthIn(max = if (compact && bitmap?.isSquare() == true) 260.dp else 420.dp)
@@ -490,27 +625,22 @@ private fun DetailContent(
                 )
             }
         }
-
-        CardNumber(card.code)
-        Text(
-            // Sans plein écran en paysage, seul le toucher reste proposé.
-            stringResource(if (landscapeFullscreen) R.string.fullscreen_hint else R.string.fullscreen_hint_tap),
-            style = MaterialTheme.typography.bodySmall,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(bottom = 24.dp)
-        )
     }
 }
 
 private fun Bitmap.isSquare(): Boolean = height > width / 2
 
-/** Numéro de la carte, suivi d'un bouton discret pour le copier. */
+/** Numéro de la carte, suivi d'un bouton discret pour le copier et précédé de l'icône de sa description éventuelle. */
 @Composable
-private fun CardNumber(code: String) {
+fun CardNumber(code: String, onShowDescription: (() -> Unit)? = null) {
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         // Même largeur que le bouton : le numéro reste centré sous le code.
-        Spacer(Modifier.width(48.dp))
+        if (onShowDescription != null) {
+            DescriptionButton(code, onShowDescription)
+        } else {
+            Spacer(Modifier.width(48.dp))
+        }
         Text(
             code,
             style = MaterialTheme.typography.bodyMedium,

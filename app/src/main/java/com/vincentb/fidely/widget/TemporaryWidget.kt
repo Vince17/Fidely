@@ -47,6 +47,7 @@ import com.vincentb.fidely.ui.balanceText
 import com.vincentb.fidely.ui.formatDay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 private val TICKET_HEIGHT = 54.dp
 private val STUB_WIDTH = 66.dp
@@ -67,7 +68,11 @@ class TemporaryWidget : GlanceAppWidget() {
         val repository = (context.applicationContext as CardsApp).settings
         val dao = AppDatabase.get(context).cardDao()
         val emptyText = context.getString(R.string.widget_temporary_empty)
-        val firstCards = withContext(Dispatchers.IO) { dao.getTemporaryCards() }
+        val firstCards = withContext(Dispatchers.IO) {
+            // Un billet expiré depuis le dernier dessin laisse la place au suivant.
+            dao.refreshTicketCards(LocalDate.now().toEpochDay())
+            dao.getTemporaryCards()
+        }
         val firstTickets = loadTickets(context, firstCards, repository.settings.value)
 
         // Même principe que LoyaltyWidget : premier affichage déjà prêt, puis réglages et cartes observés.

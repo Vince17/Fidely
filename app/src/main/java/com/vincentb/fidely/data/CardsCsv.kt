@@ -30,8 +30,13 @@ data class CsvCard(
     val lastUsedAt: Long? = null,
     val keepExpired: Boolean = false,
     val logo: String? = null,
-    val uses: List<CsvUse> = emptyList()
+    val uses: List<CsvUse> = emptyList(),
+    val description: String? = null,
+    val tickets: List<Ticket> = emptyList()
 )
+
+/** Une carte prête à être enregistrée, avec ses utilisations et ses billets. */
+data class ImportedCard(val card: LoyaltyCard, val uses: List<CsvUse>, val tickets: List<Ticket>)
 
 /** Une utilisation de carte temporaire, comme [CardUse]. */
 data class CsvUse(val amount: Long, val usedAt: Long)
@@ -49,9 +54,11 @@ fun parseCents(text: String): Long? = text.trim().replace(',', '.')
  *
  * Format : `Nom;Numéro;Format`, suivi pour les cartes temporaires de
  * `Type;Total;Restant;Expiration;Archivage;Devise;Type personnalisé` (montants à point décimal), puis pour toutes
- * `Épinglée;Ajout;Consultations;Dernière consultation;Gardée après expiration;Logo;Utilisations`.
+ * `Épinglée;Ajout;Consultations;Dernière consultation;Gardée après expiration;Logo;Utilisations;
+ * Description;Billets`.
  * Oui = 1, sinon vide. Expiration : AAAA-MM-JJ ; autres dates : instant ISO 8601 complet, pour tout restituer à
  * l'identique. Utilisations : `montant@instant`, séparées par des espaces.
+ * Billets : un par ligne dans la cellule, `numéro,format,nom,groupe,description,expiration,utilisé le`.
  * Séparateur « ; » (celui qu'Excel attend en français), UTF-8 avec BOM
  * pour qu'Excel affiche bien les accents. À l'import, on accepte aussi « , » et la tabulation,
  * avec ou sans ligne d'en-tête, et une 3e colonne absente (le format est alors deviné).
@@ -62,19 +69,55 @@ object CardsCsv {
     private const val TEMPORARY_COLUMNS = 7
     private const val PINNED_COLUMN = 3 + TEMPORARY_COLUMNS
     private const val CREATED_COLUMN = PINNED_COLUMN + 1
+    private const val TICKET_SEPARATOR = ','
     private const val BOM = '\uFEFF'
 
     /** Mots reconnus comme en-tête de la colonne « numéro », dans toutes les langues de l'application. */
     private val NUMBER_HEADERS = setOf("numero", "number", "nummer", "code", "codigo", "codice", "barcode")
 
     /** @param uses utilisations par identifiant de carte, dans l'ordre où elles ont été enregistrées */
-    fun write(cards: List<LoyaltyCard>, uses: Map<Long, List<CardUse>>, headers: List<String>): String = buildString {
+    fun write(
+        cards: List<LoyaltyCard>,
+        uses: Map<Long, List<CardUse>>,
+        tickets: Map<Long, List<Ticket>>,
+        headers: List<String>
+    ): String = buildString {
         append(BOM)
         appendRow(headers)
         cards.forEach {
-            appendRow(listOf(it.name, it.code, it.format) + temporaryCells(it) + infoCells(it, uses[it.id].orEmpty()))
+            appendRow(
+                listOf(it.name, it.code, it.format) + temporaryCells(it) + infoCells(it, uses[it.id].orEmpty()) +
+                    listOf(it.description.orEmpty(), ticketsToText(tickets[it.id].orEmpty()))
+            )
         }
     }
+
+    private fun ticketsToText(tickets: List<Ticket>): String = tickets.joinToString("\n") { ticket ->
+        listOf(
+            ticket.code,
+            ticket.format,
+            ticket.label.orEmpty(),
+            ticket.groupName.orEmpty(),
+            ticket.description.orEmpty(),
+            ticket.expiresOn?.let { LocalDate.ofEpochDay(it).toString() }.orEmpty(),
+            instantToText(ticket.usedAt)
+        ).joinToString(TICKET_SEPARATOR.toString()) { escape(it) }
+    }
+
+    private fun textToTickets(text: String): List<Ticket> = parse(text, TICKET_SEPARATOR).mapNotNull { row ->
+        val cell = { index: Int -> row.getOrNull(index)?.trim()?.ifEmpty { null } }
+        Ticket(
+            code = row[0].ifEmpty { return@mapNotNull null },
+            format = cell(1) ?: return@mapNotNull null,
+            label = cell(2),
+            groupName = cell(3),
+            description = cell(4),
+            expiresOn = cell(5)?.let { textToDate(it) }?.toEpochDay(),
+            usedAt = cell(6)?.let { textToInstant(it) }
+        )
+    }
+
+    private fun textToDate(text: String): LocalDate? = runCatching { LocalDate.parse(text) }.getOrNull()
 
     private fun temporaryCells(card: LoyaltyCard): List<String> {
         val type = card.type ?: return List(TEMPORARY_COLUMNS) { "" }
@@ -171,7 +214,9 @@ object CardsCsv {
                     val usedAt = textToInstant(use.substringAfter('@', "")) ?: return@mapNotNull null
                     CsvUse(amount, usedAt)
                 }
-            }.orEmpty()
+            }.orEmpty(),
+            description = cell(6).takeIf { card.type != null && it.isNotEmpty() },
+            tickets = if (card.type != null) textToTickets(row.getOrNull(CREATED_COLUMN + 7).orEmpty()) else emptyList()
         )
     }
 
@@ -180,7 +225,7 @@ object CardsCsv {
         val typeName = cell(3).uppercase(Locale.ROOT).ifEmpty { return card }
         val type = TemporaryType.entries.firstOrNull { it.name == typeName } ?: TemporaryType.OTHER
         val number = { text: String -> textToNumber(type, text) }
-        val date = { text: String -> runCatching { LocalDate.parse(text) }.getOrNull() }
+        val date = { text: String -> textToDate(text) }
         val total = number(cell(4))
         val remaining = when {
             total == null -> null

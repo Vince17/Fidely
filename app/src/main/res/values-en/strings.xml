@@ -186,6 +186,61 @@
         <item quantity="other">Expires in %d days</item>
     </plurals>
 
+    <!-- Plusieurs billets sur une carte -->
+    <string name="expires_from">First expires on %1$s</string>
+    <string name="delete_message_tickets">“%1$s” and all its tickets will be deleted.</string>
+    <string name="ticket_default_name">Ticket %1$d</string>
+    <string name="ticket_position">Ticket %1$s of %2$s</string>
+    <string name="ticket_position_named">%1$s (%2$s/%3$s)</string>
+    <string name="ticket_previous">Previous ticket</string>
+    <string name="ticket_next">Next ticket</string>
+    <string name="mark_ticket_used">Mark “%1$s” as used</string>
+    <string name="ticket_unuse">Mark as not used</string>
+    <string name="ticket_used">Ticket used</string>
+    <string name="ticket_status_used">Used</string>
+    <string name="ticket_status_expired">Expired</string>
+    <string name="tickets_title">Tickets (%1$d)</string>
+    <string name="add_tickets">Add more tickets</string>
+    <string name="scan_tickets_title">Scan the tickets</string>
+    <string name="ticket_added">Ticket added (no. %1$d)</string>
+    <string name="ticket_known">Already added: ticket %1$d</string>
+    <string name="edit_ticket_title">Edit “%1$s”</string>
+    <string name="ticket_remove">Remove “%1$s”</string>
+    <string name="ticket_label">Ticket name</string>
+    <string name="group_label">Group</string>
+    <string name="group_hint">Optional. To separate two concerts, two showings or two days.</string>
+    <string name="group_none">Other tickets</string>
+    <string name="description_label">Description</string>
+    <string name="description_hint">Seat, time, gate…</string>
+    <string name="description_of">Description: %1$s</string>
+    <string name="expiry_all_label">Expiry date of all tickets</string>
+    <string name="expiry_mixed">Tickets have different dates. Picking one applies it to all.</string>
+    <string name="same_store_title">You already have a “%1$s” card</string>
+    <string name="same_store_add">Add to this card</string>
+    <string name="same_store_separate">Create a separate card</string>
+    <string name="group_with">Group with…</string>
+    <string name="group_title">Group with “%1$s”</string>
+    <string name="group_message">The selected cards become tickets of a single card. Their codes and dates are kept.</string>
+    <string name="group_same_store">Same name</string>
+    <string name="group_choose">Choose a card</string>
+    <string name="grouped">Cards grouped</string>
+    <plurals name="count_tickets">
+        <item quantity="one">%d ticket</item>
+        <item quantity="other">%d tickets</item>
+    </plurals>
+    <plurals name="tickets_left">
+        <item quantity="one">%d ticket left</item>
+        <item quantity="other">%d tickets left</item>
+    </plurals>
+    <plurals name="group_action">
+        <item quantity="one">Group %d card</item>
+        <item quantity="other">Group %d cards</item>
+    </plurals>
+    <plurals name="same_store_message">
+        <item quantity="one">Do you want to put this new ticket in it?</item>
+        <item quantity="other">Do you want to put these %d new tickets in it?</item>
+    </plurals>
+
     <!-- Settings -->
     <string name="section_appearance">Appearance</string>
     <string name="theme">Theme</string>
@@ -261,6 +316,8 @@
     <string name="csv_header_keep_expired">Kept after expiry</string>
     <string name="csv_header_logo">Logo</string>
     <string name="csv_header_uses">Uses</string>
+    <string name="csv_header_description">Description</string>
+    <string name="csv_header_tickets">Tickets</string>
 
     <!-- À propos -->
     <string name="about">About</string>

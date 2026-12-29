@@ -7,7 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [LoyaltyCard::class, CardUse::class], version = 5, exportSchema = false)
+@Database(entities = [LoyaltyCard::class, CardUse::class, Ticket::class], version = 6, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun cardDao(): CardDao
 
@@ -54,6 +54,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v6 : plusieurs billets sur une même carte temporaire, et description d'un billet. */
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cards ADD COLUMN description TEXT")
+                db.execSQL("ALTER TABLE cards ADD COLUMN ticketCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS tickets (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, cardId INTEGER NOT NULL, " +
+                        "position INTEGER NOT NULL, code TEXT NOT NULL, format TEXT NOT NULL, label TEXT, " +
+                        "groupName TEXT, description TEXT, expiresOn INTEGER, usedAt INTEGER, " +
+                        "FOREIGN KEY(cardId) REFERENCES cards(id) ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_tickets_cardId ON tickets (cardId)")
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -63,7 +79,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "cartes.db"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build().also { instance = it }
         }
     }

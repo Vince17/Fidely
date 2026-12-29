@@ -49,10 +49,15 @@ import java.util.concurrent.Executors
 
 /**
  * Aperçu caméra + détection de QR codes et codes-barres.
- * Appelle [onCode] une seule fois, avec le contenu brut et le nom du format (compatible ZXing).
+ * Appelle [onCode] avec le contenu brut et le nom du format (compatible ZXing) : une seule fois, ou pour chaque
+ * nouveau code si [continuous].
  */
 @Composable
-fun ScannerView(onCode: (code: String, format: String) -> Unit, modifier: Modifier = Modifier) {
+fun ScannerView(
+    onCode: (code: String, format: String) -> Unit,
+    modifier: Modifier = Modifier,
+    continuous: Boolean = false
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -90,7 +95,7 @@ fun ScannerView(onCode: (code: String, format: String) -> Unit, modifier: Modifi
     }
 
     val analysisExecutor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
-    val analyzer = remember { BarcodeAnalyzer(ContextCompat.getMainExecutor(context), onCode) }
+    val analyzer = remember { BarcodeAnalyzer(ContextCompat.getMainExecutor(context), continuous, onCode) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
     DisposableEffect(Unit) {
@@ -164,9 +169,10 @@ fun ScannerView(onCode: (code: String, format: String) -> Unit, modifier: Modifi
     }
 }
 
-/** Cherche un code dans chaque image de la caméra ; [onResult] est appelé une seule fois, sur [callbackExecutor]. */
+/** Cherche un code dans chaque image de la caméra ; [onResult] est appelé pour le premier seulement, sauf si [continuous], sur [callbackExecutor]. */
 private class BarcodeAnalyzer(
     private val callbackExecutor: Executor,
+    private val continuous: Boolean,
     private val onResult: (code: String, format: String) -> Unit
 ) : ImageAnalysis.Analyzer {
 
@@ -175,13 +181,18 @@ private class BarcodeAnalyzer(
     @Volatile
     private var done = false
 
+    /** Un billet reste plusieurs images devant l'appareil : il n'est signalé qu'une fois. */
+    private var lastText: String? = null
+
     @Volatile
     private var closed = false
 
     override fun analyze(imageProxy: ImageProxy) {
         // L'image doit toujours être libérée, sinon CameraX n'en envoie plus.
         val hit = imageProxy.use { if (done || closed) null else decoder.decode(it.toGrayImage()) } ?: return
-        done = true
+        if (hit.text == lastText) return
+        lastText = hit.text
+        done = !continuous
         callbackExecutor.execute { if (!closed) onResult(hit.text, hit.format) }
     }
 

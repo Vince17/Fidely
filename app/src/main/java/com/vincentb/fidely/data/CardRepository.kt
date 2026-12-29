@@ -74,9 +74,80 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
         if (archived > 0) refreshWidgetLater()
     }
 
+    fun observeTickets(cardId: Long): Flow<List<Ticket>> = dao.observeTickets(cardId)
+
+    suspend fun getTickets(cardId: Long): List<Ticket> = dao.getTickets(cardId)
+
+    /** Marque un billet comme utilisé ; renvoie vrai si c'était le dernier de la carte, alors archivée. */
+    suspend fun useTicket(ticketId: Long): Boolean =
+        dao.useTicket(ticketId, LocalDate.now().toEpochDay(), System.currentTimeMillis())
+            .also { refreshWidgetLater() }
+
+    suspend fun unuseTicket(ticketId: Long) {
+        dao.unuseTicket(dao.getTicket(ticketId) ?: return, LocalDate.now().toEpochDay())
+        refreshWidgetLater()
+    }
+
+    /** Carte active du même nom et du même type où ranger de nouveaux billets, null s'il n'y en a pas. */
+    suspend fun findSameStore(name: String, type: TemporaryType, customType: String?): LoyaltyCard? =
+        dao.getTemporaryCards()
+            .filter { !it.isArchived && it.isGroupable && it.type == type && it.customType == customType }
+            .filter { it.name.trim().equals(name.trim(), ignoreCase = true) }
+            .minWithOrNull(BY_EXPIRY)
+
+    /** Billets de la carte ; son propre code si elle n'en a qu'un. */
+    private suspend fun ticketsOf(card: LoyaltyCard): List<Ticket> =
+        if (card.hasTickets) dao.getTickets(card.id) else listOf(card.toTicket())
+
+    suspend fun addTickets(cardId: Long, tickets: List<Ticket>) {
+        val card = dao.getById(cardId) ?: return
+        dao.saveWithTickets(card, ticketsOf(card) + tickets, LocalDate.now().toEpochDay(), System.currentTimeMillis())
+        refreshWidget()
+    }
+
+    /** De quoi annuler un regroupement. */
+    class Grouping(val before: LoyaltyCard, val others: List<LoyaltyCard>, val tickets: List<Ticket>)
+
+    /**
+     * Réunit les billets de plusieurs cartes sur la première. Si leurs noms diffèrent, chacun devient un groupe.
+     * Les logos des cartes retirées restent sur le téléphone jusqu'à [forgetGrouping].
+     */
+    suspend fun group(cardId: Long, otherIds: Collection<Long>): Grouping? {
+        val card = dao.getById(cardId) ?: return null
+        val others = otherIds.mapNotNull { dao.getById(it) }.sortedWith(BY_AGE)
+        if (others.isEmpty()) return null
+        val all = listOf(card) + others
+        val sameName = all.distinctBy { it.name.trim().lowercase() }.size == 1
+        val tickets = all.flatMap { source ->
+            ticketsOf(source).map { if (sameName) it else it.copy(groupName = it.groupName ?: source.name.trim()) }
+        }
+        val grouping = Grouping(card, others, all.flatMap { dao.getTickets(it.id) })
+        dao.group(
+            card,
+            others,
+            // Les cartes retirées emportent leurs billets : ils sont recréés sur la première.
+            tickets.map { it.copy(id = 0) },
+            LocalDate.now().toEpochDay(),
+            System.currentTimeMillis()
+        )
+        refreshWidgetLater()
+        return grouping
+    }
+
+    suspend fun undoGrouping(grouping: Grouping) {
+        dao.ungroup(grouping.before, grouping.others, grouping.tickets)
+        refreshWidgetLater()
+    }
+
+    /** Le regroupement ne sera plus annulé : les logos des cartes retirées ne servent plus. */
+    fun forgetGrouping(grouping: Grouping) {
+        backgroundScope.launch { grouping.others.forEach { card -> card.logoFile?.let { logos.delete(it) } } }
+    }
+
     /**
      * Crée ou met à jour une carte.
      * @param temporary null pour une carte de fidélité
+     * @param tickets les billets de la carte si elle en réunit plusieurs, vide si elle n'a qu'un code
      * @return false si un logo était demandé mais n'a pas pu être récupéré.
      */
     suspend fun save(
@@ -85,7 +156,8 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
         code: String,
         format: String,
         logo: LogoChoice,
-        temporary: TemporaryDetails?
+        temporary: TemporaryDetails?,
+        tickets: List<Ticket> = emptyList()
     ): Boolean {
         var logoOk = true
         val newLogoFile: String? = when (logo) {
@@ -103,14 +175,27 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
         val oldFile = existing?.logoFile
         if (oldFile != null && oldFile != newLogoFile) logos.delete(oldFile)
 
-        if (existing == null) {
+        if (tickets.isNotEmpty() && temporary != null) {
+            val current = existing?.let { dao.getById(it.id) ?: it }
+            dao.saveWithTickets(
+                (current ?: LoyaltyCard(name = name, code = code)).copy(
+                    name = name,
+                    logoFile = newLogoFile,
+                    type = temporary.type,
+                    customType = temporary.customType
+                ),
+                tickets,
+                LocalDate.now().toEpochDay(),
+                System.currentTimeMillis()
+            )
+        } else if (existing == null) {
             dao.insert(
                 LoyaltyCard(name = name, code = code, format = format, logoFile = newLogoFile)
                     .withDetails(temporary)
             )
         } else {
             // Relue en base : le nombre de consultations ou le solde ont pu changer depuis l'ouverture du formulaire.
-            val current = dao.getById(existing.id) ?: existing
+            val current = (dao.getById(existing.id) ?: existing).withoutTickets()
             dao.updateEdited(
                 current.copy(name = name, code = code, format = format, logoFile = newLogoFile)
                     .withDetails(temporary),
@@ -119,6 +204,18 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
         }
         refreshWidget()
         return logoOk
+    }
+
+    /** Carte ramenée à un seul code : le compte des billets n'a plus de sens, ni l'archivage qui en découlait. */
+    private fun LoyaltyCard.withoutTickets(): LoyaltyCard = if (!hasTickets) {
+        this
+    } else {
+        copy(
+            ticketCount = 0,
+            total = null,
+            remaining = null,
+            archivedAt = archivedAt.takeIf { archiveReason() == ArchiveReason.MANUAL }
+        )
     }
 
     private fun LoyaltyCard.withDetails(details: TemporaryDetails?): LoyaltyCard {
@@ -131,7 +228,8 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
                 archivedAt = null,
                 keepExpired = false,
                 currency = null,
-                customType = null
+                customType = null,
+                description = null
             )
         }
         // Montant corrigé : on garde ce qui a déjà été dépensé, tant qu'on décompte la même chose.
@@ -159,7 +257,8 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
             },
             keepExpired = keepExpired && !expiryChanged,
             currency = details.currency,
-            customType = details.customType
+            customType = details.customType,
+            description = details.description
         )
     }
 
@@ -170,10 +269,11 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
         val cards = dao.getAll().map { card ->
             card.copy(logoFile = card.logoFile?.takeIf { LogoStore.file(appContext, it).exists() })
         }
+        val tickets = dao.getAllTickets().groupBy { it.cardId }
         val logoFiles = cards.mapNotNull { it.logoFile }.distinct()
         CardsArchive.write(
             out = out,
-            csv = CardsCsv.write(cards, dao.getAllUses().groupBy { it.cardId }, headers),
+            csv = CardsCsv.write(cards, dao.getAllUses().groupBy { it.cardId }, tickets, headers),
             logos = logoFiles.associateWith { name -> { LogoStore.file(appContext, name).inputStream() } }
         )
         cards.size
@@ -187,7 +287,7 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
      */
     suspend fun importCards(rows: List<CsvCard>, openArchive: (() -> InputStream)?): ImportResult =
         withContext(Dispatchers.IO) {
-            val knownCodes = dao.getAll().map { it.code }.toSet()
+            val knownCodes = dao.getAll().map { it.code }.toSet() + dao.getAllTickets().map { it.code }
             // Deux cartes de l'export peuvent avoir le même numéro ; hors export complet, c'est une ligne en double.
             val distinctRows = rows.distinctBy { if (it.createdAt != null) it else it.code }
             val newRows = distinctRows.filterNot { it.code in knownCodes }
@@ -195,7 +295,10 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
 
             val logoFiles = openArchive?.let { saveLogos(valid.map { (row, _) -> row }, it) }.orEmpty()
             val ids = try {
-                dao.insertAll(valid.map { (row, format) -> row.toCard(format, logoFiles[row]) to row.uses })
+                dao.insertAll(
+                    valid.map { (row, format) -> row.toImportedCard(format, logoFiles[row]) },
+                    LocalDate.now().toEpochDay()
+                )
             } catch (e: Exception) {
                 logoFiles.values.forEach { logos.delete(it) }
                 throw e
@@ -240,6 +343,19 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
         return saved
     }
 
+    private fun CsvCard.toImportedCard(format: String, logoFile: String?): ImportedCard {
+        val card = toCard(format, logoFile)
+        val drawable = tickets.filter { BarcodeRenderer.render(it.code, it.format, 64) != null }.arranged()
+        return when {
+            tickets.isEmpty() -> ImportedCard(card, uses, emptyList())
+
+            drawable.size > 1 -> ImportedCard(card, emptyList(), drawable)
+
+            // Un seul billet lisible : une carte ordinaire, sans le nombre de billets.
+            else -> ImportedCard(card.copy(total = null, remaining = null), emptyList(), emptyList())
+        }
+    }
+
     private fun CsvCard.toCard(format: String, logoFile: String?) = LoyaltyCard(
         name = name,
         code = code,
@@ -256,7 +372,8 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
         keepExpired = keepExpired,
         currency = currency,
         customType = customType,
-        pinned = pinned
+        pinned = pinned,
+        description = description
     )
 
     /** Cherche en arrière-plan le logo de cartes importées (identifiant et nom). */
