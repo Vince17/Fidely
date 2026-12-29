@@ -8,6 +8,7 @@ import com.vincentb.fidely.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.time.Period
 
 enum class ThemeMode(@StringRes val label: Int) {
     SYSTEM(R.string.theme_system),
@@ -60,6 +61,8 @@ data class AppSettings(
     /** Tourner le téléphone (paysage) affiche le code seul, en plein écran. */
     val landscapeFullscreen: Boolean = true,
     val sort: CardSort = CardSort.ALPHABETICAL,
+    /** Délai entre l'archivage d'une carte et sa suppression définitive ; null = jamais supprimée. */
+    val archiveRetention: Period? = null,
 
     // ----- Widget d'écran d'accueil (communs à tous les widgets posés)
     /** Couleur du fond du widget (RVB, l'opacité est à part). */
@@ -105,6 +108,7 @@ class SettingsRepository(context: Context) {
             putBoolean(KEY_LOGO_BG, updated.logoBackground)
             putBoolean(KEY_LANDSCAPE_FULLSCREEN, updated.landscapeFullscreen)
             putString(KEY_SORT, updated.sort.name)
+            putString(KEY_ARCHIVE_RETENTION, updated.archiveRetention?.toString())
             putInt(KEY_WIDGET_COLOR, updated.widgetColor)
             putFloat(KEY_WIDGET_OPACITY, updated.widgetOpacity)
             putInt(KEY_WIDGET_COLUMNS, updated.widgetColumns)
@@ -133,6 +137,9 @@ class SettingsRepository(context: Context) {
             logoBackground = prefs.getBoolean(KEY_LOGO_BG, defaults.logoBackground),
             landscapeFullscreen = prefs.getBoolean(KEY_LANDSCAPE_FULLSCREEN, defaults.landscapeFullscreen),
             sort = enumOrDefault(prefs.getString(KEY_SORT, null), defaults.sort),
+            archiveRetention = prefs.getString(KEY_ARCHIVE_RETENTION, null)
+                ?.let { runCatching { Period.parse(it) }.getOrNull() }
+                ?.takeUnless { it.isZero || it.isNegative },
             widgetColor = prefs.getInt(KEY_WIDGET_COLOR, defaults.widgetColor),
             widgetOpacity = prefs.getFloat(KEY_WIDGET_OPACITY, defaults.widgetOpacity),
             widgetColumns = prefs.getInt(KEY_WIDGET_COLUMNS, defaults.widgetColumns)
@@ -158,6 +165,7 @@ class SettingsRepository(context: Context) {
         const val KEY_NAMES = "show_names"
         const val KEY_BRIGHTNESS = "max_brightness"
         const val KEY_SORT = "sort"
+        const val KEY_ARCHIVE_RETENTION = "archive_retention"
         const val KEY_WIDGET_COLOR = "widget_color"
         const val KEY_WIDGET_OPACITY = "widget_opacity"
         const val KEY_WIDGET_COLUMNS = "widget_columns"

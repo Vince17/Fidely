@@ -233,8 +233,13 @@ class HomeViewModel(app: Application, private val savedState: SavedStateHandle) 
         savedState[KEY_TYPE] = filter?.key
     }
 
-    fun archiveExpired() {
-        viewModelScope.launch { (getApplication<Application>() as CardsApp).repository.archiveExpired() }
+    /** Archive les cartes expirées, puis supprime celles qui sont archivées depuis trop longtemps. */
+    fun tidyCards() {
+        viewModelScope.launch {
+            val repository = (getApplication<Application>() as CardsApp).repository
+            repository.archiveExpired()
+            settingsRepository.settings.value.archiveRetention?.let { repository.deleteOverdue(it) }
+        }
     }
 
     fun onSortChange(sort: CardSort) {
@@ -322,7 +327,7 @@ fun HomeScreen(
 
     // À chaque retour sur l'accueil : l'application peut rester ouverte plusieurs jours.
     LifecycleResumeEffect(Unit) {
-        viewModel.archiveExpired()
+        viewModel.tidyCards()
         onPauseOrDispose {}
     }
 

@@ -18,6 +18,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.time.Instant
 import java.time.LocalDate
+import java.time.Period
 import java.time.ZoneId
 
 /** Jour local (jours depuis 1970) d'une date en millisecondes. */
@@ -72,6 +73,18 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
     suspend fun archiveExpired() {
         val archived = dao.archiveExpired(LocalDate.now().toEpochDay(), System.currentTimeMillis())
         if (archived > 0) refreshWidgetLater()
+    }
+
+    /** Cartes archivées depuis au moins [retention]. */
+    private suspend fun overdueCards(retention: Period): List<LoyaltyCard> =
+        dao.getTemporaryCards().filter { card -> card.daysBeforeDeletion(retention)?.let { it <= 0 } == true }
+
+    suspend fun countOverdue(retention: Period): Int = overdueCards(retention).size
+
+    /** Supprime définitivement les cartes archivées depuis trop longtemps ; elles ne sont déjà plus dans le widget. */
+    suspend fun deleteOverdue(retention: Period) = overdueCards(retention).forEach { card ->
+        dao.delete(card)
+        card.logoFile?.let { logos.delete(it) }
     }
 
     fun observeTickets(cardId: Long): Flow<List<Ticket>> = dao.observeTickets(cardId)

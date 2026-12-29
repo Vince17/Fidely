@@ -99,6 +99,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
+import java.time.Period
 
 /** Résultat d'un export / import, affiché en bas de l'écran. */
 sealed interface DataMessage {
@@ -112,6 +113,9 @@ sealed interface DataMessage {
 
     data object ImportEmpty : DataMessage
 }
+
+/** Délai choisi mais pas encore enregistré : [count] cartes archivées l'ont déjà dépassé. */
+class OverdueCards(val retention: Period, val count: Int)
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val cardsApp = app as CardsApp
@@ -140,6 +144,32 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun import(uri: Uri) = runBusy {
         _messages.send(importCards(cardsApp, uri))
+    }
+
+    private val _overdue = MutableStateFlow<OverdueCards?>(null)
+    val overdue: StateFlow<OverdueCards?> = _overdue.asStateFlow()
+
+    /** Demande d'abord confirmation si des cartes devaient être supprimées tout de suite. */
+    fun setArchiveRetention(retention: Period?) {
+        viewModelScope.launch {
+            val count = retention?.let { cardsApp.repository.countOverdue(it) } ?: 0
+            if (retention != null && count > 0) {
+                _overdue.value = OverdueCards(retention, count)
+            } else {
+                update { it.copy(archiveRetention = retention) }
+            }
+        }
+    }
+
+    fun confirmOverdue() {
+        val retention = _overdue.value?.retention ?: return
+        _overdue.value = null
+        update { it.copy(archiveRetention = retention) }
+        viewModelScope.launch { cardsApp.repository.deleteOverdue(retention) }
+    }
+
+    fun dismissOverdue() {
+        _overdue.value = null
     }
 
     private fun runBusy(block: suspend () -> Unit) {
@@ -180,6 +210,8 @@ fun SettingsScreen(
 
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
     var showLanguages by rememberSaveable { mutableStateOf(false) }
+    var showRetention by rememberSaveable { mutableStateOf(false) }
+    val overdue by viewModel.overdue.collectAsStateWithLifecycle()
 
     val headers = listOf(
         stringResource(R.string.csv_header_name),
@@ -394,6 +426,17 @@ fun SettingsScreen(
                 onChange = { v -> update { it.copy(landscapeFullscreen = v) } }
             )
 
+            // ---------- Cartes archivées
+            HorizontalDivider(Modifier.padding(top = 8.dp))
+            SectionTitle(stringResource(R.string.section_archive))
+            ClickableRow(
+                title = stringResource(R.string.archive_retention),
+                supporting = settings.archiveRetention
+                    ?.let { stringResource(R.string.archive_retention_after, retentionText(it, resources)) }
+                    ?: stringResource(R.string.archive_retention_never),
+                onClick = { showRetention = true }
+            )
+
             // ---------- Widgets
             HorizontalDivider(Modifier.padding(top = 8.dp))
             SectionTitle(stringResource(R.string.section_widget))
@@ -408,12 +451,6 @@ fun SettingsScreen(
                 supporting = stringResource(R.string.widget_settings_temporary_hint),
                 opensPage = true,
                 onClick = { onWidgetSettings(true) }
-            )
-            Text(
-                stringResource(R.string.widget_settings_long_press_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
             // ---------- Données
@@ -473,6 +510,21 @@ fun SettingsScreen(
                 update { it.copy(accent = AccentColor.CUSTOM, customColor = color) }
             }
         )
+    }
+
+    if (showRetention) {
+        ArchiveRetentionDialog(
+            current = settings.archiveRetention,
+            onDismiss = { showRetention = false },
+            onConfirm = { retention ->
+                showRetention = false
+                viewModel.setArchiveRetention(retention)
+            }
+        )
+    }
+
+    overdue?.let {
+        OverdueCardsDialog(it.count, onDismiss = viewModel::dismissOverdue, onConfirm = viewModel::confirmOverdue)
     }
 
     if (showLanguages) {
