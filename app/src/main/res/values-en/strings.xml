@@ -35,6 +35,9 @@
     <!-- Scan / entry -->
     <string name="scan_title">Scan a card</string>
     <string name="scan_hint">Place the QR code or barcode inside the frame</string>
+    <string name="scan_gallery">Choose an image from the gallery</string>
+    <string name="scan_gallery_reading">Reading the image…</string>
+    <string name="scan_no_code">No code detected</string>
     <string name="camera_needed">Camera access is needed to scan a card.</string>
     <string name="camera_allow">Allow camera</string>
     <string name="manual_entry_button">Enter the number manually</string>

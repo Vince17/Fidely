@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,13 +51,14 @@ import java.util.concurrent.Executors
 /**
  * Aperçu caméra + détection de QR codes et codes-barres.
  * Appelle [onCode] avec le contenu brut et le nom du format (compatible ZXing) : une seule fois, ou pour chaque
- * nouveau code si [continuous].
+ * nouveau code si [continuous]. L'aperçu reste affiché mais rien n'est lu tant que [paused] est vrai.
  */
 @Composable
 fun ScannerView(
     onCode: (code: String, format: String) -> Unit,
     modifier: Modifier = Modifier,
-    continuous: Boolean = false
+    continuous: Boolean = false,
+    paused: Boolean = false
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -96,6 +98,7 @@ fun ScannerView(
 
     val analysisExecutor: ExecutorService = remember { Executors.newSingleThreadExecutor() }
     val analyzer = remember { BarcodeAnalyzer(ContextCompat.getMainExecutor(context), continuous, onCode) }
+    SideEffect { analyzer.paused = paused }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
 
     DisposableEffect(Unit) {
@@ -179,6 +182,9 @@ private class BarcodeAnalyzer(
     private val decoder = BarcodeDecoder()
 
     @Volatile
+    var paused = false
+
+    @Volatile
     private var done = false
 
     /** Un billet reste plusieurs images devant l'appareil : il n'est signalé qu'une fois. */
@@ -189,7 +195,7 @@ private class BarcodeAnalyzer(
 
     override fun analyze(imageProxy: ImageProxy) {
         // L'image doit toujours être libérée, sinon CameraX n'en envoie plus.
-        val hit = imageProxy.use { if (done || closed) null else decoder.decode(it.toGrayImage()) } ?: return
+        val hit = imageProxy.use { if (done || closed || paused) null else decoder.decode(it.toGrayImage()) } ?: return
         if (hit.text == lastText) return
         lastText = hit.text
         done = !continuous
