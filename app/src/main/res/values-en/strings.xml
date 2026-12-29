@@ -271,10 +271,10 @@
     <string name="home_tab">Cards shown on opening</string>
     <string name="home_tab_hint">The home tabs appear with your first temporary card.</string>
     <string name="columns">Cards per row</string>
-    <string name="columns_hint">“Auto” adapts to the screen width.</string>
+    <string name="columns_hint">“Auto” adapts to the screen width. Does not affect the “Temporary” tab.</string>
     <string name="columns_auto">Auto</string>
     <string name="show_names">Show card names</string>
-    <string name="show_names_hint">Below each card\'s logo.</string>
+    <string name="show_names_hint">Below each card\'s logo. Does not affect the “Temporary” tab.</string>
 
     <string name="section_card">Card screen</string>
     <string name="brightness">Maximum brightness</string>

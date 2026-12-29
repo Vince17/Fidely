@@ -271,10 +271,10 @@
     <string name="home_tab">Cartes affichées à l\'ouverture</string>
     <string name="home_tab_hint">Les onglets de l\'accueil apparaissent dès la première carte temporaire.</string>
     <string name="columns">Cartes par ligne</string>
-    <string name="columns_hint">« Auto » s\'adapte à la largeur de l\'écran.</string>
+    <string name="columns_hint">« Auto » s\'adapte à la largeur de l\'écran. Sans effet sur l\'onglet « Temporaires ».</string>
     <string name="columns_auto">Auto</string>
     <string name="show_names">Afficher le nom des cartes</string>
-    <string name="show_names_hint">Sous le logo de chaque carte.</string>
+    <string name="show_names_hint">Sous le logo de chaque carte. Sans effet sur l\'onglet « Temporaires ».</string>
 
     <string name="section_card">Carte affichée</string>
     <string name="brightness">Luminosité maximale</string>
