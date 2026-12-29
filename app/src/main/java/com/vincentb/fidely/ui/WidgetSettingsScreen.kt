@@ -82,7 +82,7 @@ private val WIDGET_MAX_CARDS = listOf(0, 5, 10, 15, 20)
  * Utilisé par l'écran de configuration du widget et depuis les Paramètres de l'application.
  * Les changements sont enregistrés immédiatement ; les widgets se mettent à jour d'eux-mêmes.
  *
- * @param temporary réglages ouverts depuis le widget des cartes temporaires, une liste sans colonnes ni tri
+ * @param temporary réglages du widget des cartes temporaires, une liste sans colonnes ni tri
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,7 +98,13 @@ fun WidgetSettingsScreen(onDone: () -> Unit, temporary: Boolean = false, viewMod
         topBar = {
             LargeTopAppBar(
                 scrollBehavior = scrollBehavior,
-                title = { Text(stringResource(R.string.widget_settings_title)) },
+                title = {
+                    Text(
+                        stringResource(
+                            if (temporary) R.string.widget_settings_temporary else R.string.widget_settings_loyalty
+                        )
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onDone) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))

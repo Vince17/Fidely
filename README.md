@@ -47,7 +47,7 @@ L'onglet affiché à l'ouverture se choisit dans les paramètres.
 
 Ajout : appui long sur l'écran d'accueil → Widgets → « Fidely », puis choisir selon l'aperçu.
 Les deux widgets sont proposés en 4×2 cases par défaut et redimensionnables. Appui long sur un
-widget → Paramètres pour
+widget → Paramètres, ou Paramètres de l'application → Widgets, pour
 le régler : colonnes, tri et noms ne concernent que les cartes de fidélité ; fond et nombre de
 cartes valent pour les deux.
 

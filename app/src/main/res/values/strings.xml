@@ -342,10 +342,13 @@
     <string name="license_mit" translatable="false">MIT</string>
 
     <!-- Widget -->
-    <string name="section_widget">Widget</string>
+    <string name="section_widget">Widgets</string>
     <string name="widget_settings_title">Réglages du widget</string>
-    <string name="widget_settings_open">Personnaliser le widget</string>
-    <string name="widget_settings_open_hint">Couleur et opacité du fond, cartes par ligne, nombre de cartes. Sur Android 12 et plus : appui long sur le widget → Paramètres.</string>
+    <string name="widget_settings_loyalty">Widget des cartes de fidélité</string>
+    <string name="widget_settings_loyalty_hint">Fond, cartes par ligne, nombre de cartes, tri et noms.</string>
+    <string name="widget_settings_temporary">Widget des cartes temporaires</string>
+    <string name="widget_settings_temporary_hint">Fond et nombre de cartes.</string>
+    <string name="widget_settings_long_press_hint">Sur Android 12 et plus, aussi par un appui long sur le widget → Paramètres.</string>
     <string name="widget_preview">Aperçu</string>
     <string name="widget_bg_color">Couleur du fond</string>
     <string name="widget_color_cream">Crème</string>

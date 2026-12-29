@@ -339,10 +339,13 @@
     <string name="copyright">© 2026 Vincent B\nFidely is free software, distributed without any warranty.</string>
 
     <!-- Widget -->
-    <string name="section_widget">Widget</string>
+    <string name="section_widget">Widgets</string>
     <string name="widget_settings_title">Widget settings</string>
-    <string name="widget_settings_open">Customize the widget</string>
-    <string name="widget_settings_open_hint">Background color and opacity, cards per row, number of cards. On Android 12+: long-press the widget → Settings.</string>
+    <string name="widget_settings_loyalty">Loyalty cards widget</string>
+    <string name="widget_settings_loyalty_hint">Background, cards per row, number of cards, sorting and names.</string>
+    <string name="widget_settings_temporary">Temporary cards widget</string>
+    <string name="widget_settings_temporary_hint">Background and number of cards.</string>
+    <string name="widget_settings_long_press_hint">On Android 12+, you can also long-press the widget → Settings.</string>
     <string name="widget_preview">Preview</string>
     <string name="widget_bg_color">Background color</string>
     <string name="widget_color_cream">Cream</string>
