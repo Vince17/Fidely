@@ -156,7 +156,7 @@ fun AddEditScreen(onClose: () -> Unit, viewModel: EditViewModel = viewModel()) {
         val back = { if (!viewModel.cancelTicket()) onClose() }
         BackHandler(onBack = back)
         val groups = state.tickets.mapNotNull { it.groupName }.distinct()
-        TicketForm(ticket, groups, state.saving, viewModel, onBack = back)
+        TicketForm(ticket, state.type.ticketWords, groups, state.saving, viewModel, onBack = back)
         return
     }
     state.sameStore?.let { card ->
@@ -377,8 +377,6 @@ private fun TemporaryFields(state: EditUiState, viewModel: EditViewModel) {
             TemporaryType.entries.forEach { type ->
                 FilterChip(
                     selected = type == state.type,
-                    // Plusieurs billets : pas de montant à décompter.
-                    enabled = !state.hasTickets || type.unit != BalanceUnit.AMOUNT,
                     onClick = { viewModel.setType(type) },
                     label = { Text(stringResource(type.label)) }
                 )
@@ -401,26 +399,27 @@ private fun TemporaryFields(state: EditUiState, viewModel: EditViewModel) {
         )
     }
 
+    val words = state.type.ticketWords
+    if (!state.hasTickets || state.type.unit == BalanceUnit.AMOUNT) TotalField(state, viewModel)
     if (state.hasTickets) {
-        TicketRows(state.tickets, onEdit = viewModel::editTicket, onRemove = viewModel::removeTicket)
-    } else {
-        TotalField(state, viewModel)
+        TicketRows(state.tickets, words, onEdit = viewModel::editTicket, onRemove = viewModel::removeTicket)
     }
-    if (state.canAddTickets) AddTicketsButton(viewModel::addTickets)
+    if (state.canAddTickets) AddTicketsButton(words, viewModel::addTickets)
 
     ExpiryField(
         day = state.commonExpiry,
         onChange = viewModel::setExpiresOn,
-        label = stringResource(if (state.hasTickets) R.string.expiry_all_label else R.string.expiry_label),
-        hint = stringResource(if (state.mixedExpiry) R.string.expiry_mixed else R.string.optional)
+        label = stringResource(if (state.hasTickets) words.expiryAll else R.string.expiry_label),
+        hint = stringResource(if (state.mixedExpiry) words.expiryMixed else R.string.optional)
     )
     if (!state.hasTickets) DescriptionField(state.description, viewModel::setDescription)
 }
 
-/** Montant ou nombre d'utilisations, facultatif. */
+/** Montant ou nombre d'utilisations, facultatif ; pour un carnet, montant d'un chèque, avec le total du carnet. */
 @Composable
 private fun TotalField(state: EditUiState, viewModel: EditViewModel) {
     val isAmount = state.type.unit == BalanceUnit.AMOUNT
+    val bookletTotal = if (state.hasTickets) bookletText(state) else null
     OutlinedTextField(
         value = state.total,
         onValueChange = viewModel::setTotal,
@@ -428,7 +427,7 @@ private fun TotalField(state: EditUiState, viewModel: EditViewModel) {
             Text(
                 stringResource(
                     when (state.type.unit) {
-                        BalanceUnit.AMOUNT -> R.string.total_amount
+                        BalanceUnit.AMOUNT -> if (state.hasTickets) R.string.voucher_amount else R.string.total_amount
                         BalanceUnit.ENTRIES -> R.string.total_entries
                         BalanceUnit.TRIPS -> R.string.total_trips
                         BalanceUnit.USES -> R.string.total_uses
@@ -445,7 +444,7 @@ private fun TotalField(state: EditUiState, viewModel: EditViewModel) {
         isError = state.totalInvalid,
         supportingText = {
             Text(
-                stringResource(
+                bookletTotal ?: stringResource(
                     when {
                         !state.totalInvalid -> R.string.optional
                         isAmount -> R.string.amount_invalid

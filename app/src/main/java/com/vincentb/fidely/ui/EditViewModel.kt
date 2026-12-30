@@ -17,6 +17,7 @@ import com.vincentb.fidely.data.arranged
 import com.vincentb.fidely.data.currencyFor
 import com.vincentb.fidely.data.hasTickets
 import com.vincentb.fidely.data.parseCents
+import com.vincentb.fidely.data.ticketValue
 import com.vincentb.fidely.logo.LogoCandidate
 import com.vincentb.fidely.logo.LogoChoice
 import com.vincentb.fidely.scan.readCodeFromImage
@@ -63,8 +64,10 @@ data class EditUiState(
     /** Carte temporaire plutôt que carte de fidélité ; les champs qui suivent ne servent que dans ce cas. */
     val temporary: Boolean = false,
     val type: TemporaryType = TemporaryType.GIFT,
-    /** Montant ou nombre d'utilisations, tel que saisi (facultatif). */
+    /** Montant ou nombre d'utilisations, tel que saisi (facultatif) ; pour un carnet, montant d'un chèque. */
     val total: String = "",
+    /** Une partie du montant est déjà dépensée : la carte ne peut plus devenir un carnet de chèques. */
+    val amountStarted: Boolean = false,
     /** Devise du montant (code ISO). */
     val currency: String = DEFAULT_CURRENCY,
     /** Type saisi librement quand [type] vaut « Autre » (facultatif). */
@@ -98,14 +101,20 @@ data class EditUiState(
             total.trim().takeIf { it.length <= MAX_COUNT_DIGITS }?.toLongOrNull()?.takeIf { it > 0 }
         }
 
-    val totalInvalid: Boolean get() = temporary && total.isNotBlank() && totalValue == null
+    /** Facultatif, sauf pour un carnet : sans le montant d'un chèque, il n'y aurait pas de solde. */
+    val totalInvalid: Boolean
+        get() = temporary && totalValue == null &&
+            (total.isNotBlank() || (hasTickets && type.unit == BalanceUnit.AMOUNT))
 
     val hasTickets: Boolean get() = tickets.isNotEmpty()
 
-    /** Un montant ou plusieurs entrées se décomptent sur un seul code : pas d'autres billets dans ce cas. */
+    /** Un montant entamé ou plusieurs entrées se décomptent sur un seul code : pas d'autres billets dans ce cas. */
     val canAddTickets: Boolean
-        get() = temporary && type.unit != BalanceUnit.AMOUNT &&
-            (hasTickets || total.isBlank() || totalValue == 1L)
+        get() = temporary && when {
+            hasTickets -> true
+            type.unit == BalanceUnit.AMOUNT -> !amountStarted
+            else -> total.isBlank() || totalValue == 1L
+        }
 
     /** Expiration affichée : celle de la carte, ou celle de tous ses billets s'ils ont la même. */
     val commonExpiry: Long?
@@ -166,13 +175,17 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
                         temporary = card.type != null,
                         type = card.type ?: it.type,
                         total = when {
-                            card.total == null || card.hasTickets -> ""
-
                             card.type?.unit == BalanceUnit.AMOUNT ->
-                                BigDecimal.valueOf(card.total, 2).toPlainString().replace('.', ',')
+                                card.ticketValue
+                                    ?.let { value -> BigDecimal.valueOf(value, 2).toPlainString().replace('.', ',') }
+                                    .orEmpty()
+
+                            card.total == null || card.hasTickets -> ""
 
                             else -> card.total.toString()
                         },
+                        amountStarted = card.type?.unit == BalanceUnit.AMOUNT && !card.hasTickets &&
+                            card.remaining != card.total,
                         expiresOn = card.expiresOn,
                         description = card.description.orEmpty(),
                         tickets = tickets,
@@ -236,7 +249,7 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
         val all = (current + Ticket(code = code, format = format, expiresOn = commonExpiry)).arranged()
         return copy(
             tickets = all,
-            total = "",
+            total = if (type.unit == BalanceUnit.AMOUNT) total else "",
             lastScan = TicketScan(all.indexOfFirst { it.code == code } + 1, added = true),
             codeTarget = target
         )
@@ -421,13 +434,6 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
 
         _state.update { it.copy(saving = true, sameStore = null) }
         viewModelScope.launch {
-            if (!s.isEditing && !separate && s.canAddTickets) {
-                val sameStore = repository.findSameStore(s.name, s.type, s.cleanCustomType())
-                if (sameStore != null) {
-                    _state.update { it.copy(saving = false, sameStore = sameStore) }
-                    return@launch
-                }
-            }
             val details = if (s.temporary) {
                 TemporaryDetails(
                     type = s.type,
@@ -439,6 +445,13 @@ class EditViewModel(app: Application, savedState: SavedStateHandle) : AndroidVie
                 )
             } else {
                 null
+            }
+            if (!s.isEditing && !separate && s.canAddTickets && details != null) {
+                val sameStore = repository.findSameStore(s.name, details)
+                if (sameStore != null) {
+                    _state.update { it.copy(saving = false, sameStore = sameStore) }
+                    return@launch
+                }
             }
             val logoOk = repository.save(existing, s.name.trim(), code, s.format, s.logo, details, s.tickets)
             _state.update { it.copy(saving = false, finished = true, logoWarning = !logoOk) }

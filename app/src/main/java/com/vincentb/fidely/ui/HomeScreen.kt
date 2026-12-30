@@ -95,6 +95,7 @@ import com.vincentb.fidely.data.BY_EXPIRY
 import com.vincentb.fidely.data.CardRepository
 import com.vincentb.fidely.data.LoyaltyCard
 import com.vincentb.fidely.data.TemporaryType
+import com.vincentb.fidely.data.canGroupWith
 import com.vincentb.fidely.data.comparatorFor
 import com.vincentb.fidely.data.hasTickets
 import com.vincentb.fidely.data.isArchived
@@ -157,6 +158,9 @@ data class HomeUiState(
     /** Les résultats d'une recherche forment une seule liste ; sinon les cartes épinglées ont leur section. */
     val searching: Boolean get() = query.isNotBlank()
     val showSections: Boolean get() = !searching && cards.any { it.pinned }
+
+    fun groupableWith(card: LoyaltyCard): List<LoyaltyCard> =
+        groupable.filter { it.id != card.id && it.canGroupWith(card) }
 }
 
 class HomeViewModel(app: Application, private val savedState: SavedStateHandle) : AndroidViewModel(app) {
@@ -354,7 +358,7 @@ fun HomeScreen(
     state.groupable.firstOrNull { it.id == groupingId }?.let { card ->
         GroupCardsSheet(
             card = card,
-            candidates = state.groupable - card,
+            candidates = state.groupableWith(card),
             names = state.numberedNames,
             onGroup = { others ->
                 groupingId = null
@@ -484,7 +488,7 @@ fun HomeScreen(
                         onOpen = { onOpen(card.id) },
                         onTogglePin = { viewModel.togglePin(card) },
                         // Il faut au moins une autre carte à regrouper.
-                        onGroup = { groupingId = card.id }.takeIf { card.isGroupable && state.groupable.size > 1 },
+                        onGroup = { groupingId = card.id }.takeIf { state.groupableWith(card).isNotEmpty() },
                         modifier = Modifier.animateItem()
                     )
                 }

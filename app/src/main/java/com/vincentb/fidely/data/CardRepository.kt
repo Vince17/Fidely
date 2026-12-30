@@ -101,12 +101,15 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
         refreshWidgetLater()
     }
 
-    /** Carte active du même nom et du même type où ranger de nouveaux billets, null s'il n'y en a pas. */
-    suspend fun findSameStore(name: String, type: TemporaryType, customType: String?): LoyaltyCard? =
-        dao.getTemporaryCards()
-            .filter { !it.isArchived && it.isGroupable && it.type == type && it.customType == customType }
-            .filter { it.name.trim().equals(name.trim(), ignoreCase = true) }
-            .minWithOrNull(BY_EXPIRY)
+    /**
+     * Carte active du même nom et du même type où ranger de nouveaux billets, null s'il n'y en a pas. Un carnet de
+     * chèques doit aussi avoir le même montant et la même devise.
+     */
+    suspend fun findSameStore(name: String, details: TemporaryDetails): LoyaltyCard? = dao.getTemporaryCards()
+        .filter { !it.isArchived && it.canGroupWith(LoyaltyCard(name = name, code = "").withDetails(details)) }
+        .filter { it.type == details.type && it.customType == details.customType }
+        .filter { it.name.trim().equals(name.trim(), ignoreCase = true) }
+        .minWithOrNull(BY_EXPIRY)
 
     /** Billets de la carte ; son propre code si elle n'en a qu'un. */
     private suspend fun ticketsOf(card: LoyaltyCard): List<Ticket> =
@@ -189,14 +192,23 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
         if (oldFile != null && oldFile != newLogoFile) logos.delete(oldFile)
 
         if (tickets.isNotEmpty() && temporary != null) {
-            val current = existing?.let { dao.getById(it.id) ?: it }
+            val current = (existing?.let { dao.getById(it.id) ?: it } ?: LoyaltyCard(name = name, code = code)).copy(
+                name = name,
+                logoFile = newLogoFile,
+                type = temporary.type,
+                customType = temporary.customType
+            )
             dao.saveWithTickets(
-                (current ?: LoyaltyCard(name = name, code = code)).copy(
-                    name = name,
-                    logoFile = newLogoFile,
-                    type = temporary.type,
-                    customType = temporary.customType
-                ),
+                // Le formulaire donne le montant d'un chèque, la carte porte celui du carnet.
+                if (temporary.type.unit == BalanceUnit.AMOUNT) {
+                    current.copy(
+                        total = temporary.total?.times(tickets.size),
+                        ticketCount = tickets.size,
+                        currency = temporary.currency
+                    )
+                } else {
+                    current
+                },
                 tickets,
                 LocalDate.now().toEpochDay(),
                 System.currentTimeMillis()
@@ -357,15 +369,20 @@ class CardRepository(context: Context, private val dao: CardDao, http: OkHttpCli
     }
 
     private fun CsvCard.toImportedCard(format: String, logoFile: String?): ImportedCard {
-        val card = toCard(format, logoFile)
+        // Le nombre de billets de l'export donne le montant de chacun, même si l'un d'eux est illisible.
+        val card = toCard(format, logoFile).copy(ticketCount = tickets.size)
         val drawable = tickets.filter { BarcodeRenderer.render(it.code, it.format, 64) != null }.arranged()
         return when {
             tickets.isEmpty() -> ImportedCard(card, uses, emptyList())
 
             drawable.size > 1 -> ImportedCard(card, emptyList(), drawable)
 
-            // Un seul billet lisible : une carte ordinaire, sans le nombre de billets.
-            else -> ImportedCard(card.copy(total = null, remaining = null), emptyList(), emptyList())
+            // Un seul billet lisible : une carte ordinaire, sans le nombre de billets mais avec le montant du chèque.
+            else -> ImportedCard(
+                card.copy(ticketCount = 0, total = card.ticketValue, remaining = card.ticketValue),
+                emptyList(),
+                emptyList()
+            )
         }
     }
 

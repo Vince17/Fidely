@@ -253,6 +253,39 @@
         <item quantity="other">Voulez-vous y ranger ces %d nouveaux billets ?</item>
     </plurals>
 
+    <!-- Carnet de chèques cadeaux : les mêmes textes, pour des chèques -->
+    <string name="voucher_amount">Montant d\'un chèque</string>
+    <string name="vouchers_total">%1$s, soit %2$s au total</string>
+    <string name="delete_message_vouchers">« %1$s » et tous ses chèques seront supprimés.</string>
+    <string name="voucher_default_name">Chèque %1$d</string>
+    <string name="voucher_position">Chèque %1$s sur %2$s</string>
+    <string name="voucher_previous">Chèque précédent</string>
+    <string name="voucher_next">Chèque suivant</string>
+    <string name="voucher_used">Chèque utilisé</string>
+    <string name="vouchers_title">Chèques (%1$d)</string>
+    <string name="add_vouchers">Ajouter d\'autres chèques</string>
+    <string name="scan_vouchers_title">Scanner les chèques</string>
+    <string name="voucher_added">Chèque ajouté (n° %1$d)</string>
+    <string name="voucher_known">Déjà ajouté : chèque %1$d</string>
+    <string name="voucher_label">Nom du chèque</string>
+    <string name="voucher_group_hint">Facultatif. Pour séparer les chèques de deux enseignes ou de deux carnets.</string>
+    <string name="voucher_group_none">Autres chèques</string>
+    <string name="voucher_expiry_all_label">Date d\'expiration de tous les chèques</string>
+    <string name="voucher_expiry_mixed">Dates différentes selon les chèques. En choisir une la donne à tous.</string>
+    <string name="voucher_group_message">Les cartes choisies, de même montant, deviennent les chèques d\'un seul carnet. Chaque chèque s\'utilise en une seule fois.</string>
+    <plurals name="count_vouchers">
+        <item quantity="one">%d chèque</item>
+        <item quantity="other">%d chèques</item>
+    </plurals>
+    <plurals name="vouchers_left">
+        <item quantity="one">%d chèque restant</item>
+        <item quantity="other">%d chèques restants</item>
+    </plurals>
+    <plurals name="same_store_message_vouchers">
+        <item quantity="one">Voulez-vous y ranger ce nouveau chèque ? Chaque chèque du carnet s\'utilise en une seule fois.</item>
+        <item quantity="other">Voulez-vous y ranger ces %d nouveaux chèques ? Chaque chèque du carnet s\'utilise en une seule fois.</item>
+    </plurals>
+
     <!-- Paramètres -->
     <string name="section_appearance">Apparence</string>
     <string name="theme">Thème</string>
@@ -367,7 +400,7 @@
     <string name="brandfetch_hint">Recherche de logos. Les logos appartiennent à leurs marques.</string>
     <string name="opens_browser">Ouvre le navigateur</string>
     <string name="no_browser">Aucune application ne peut ouvrir ce lien.</string>
-    <string name="copyright">© 2026 Vincent B\nFidely est un logiciel libre, distribué sans aucune garantie.</string>
+    <string name="copyright">© 2026\-2027 Vincent B\nFidely est un logiciel libre, distribué sans aucune garantie.</string>
     <string name="license_gpl" translatable="false">GNU GPL v3</string>
     <string name="license_apache" translatable="false">Apache 2.0</string>
     <string name="license_mit" translatable="false">MIT</string>

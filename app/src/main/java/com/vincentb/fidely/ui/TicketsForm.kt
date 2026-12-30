@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -68,27 +69,40 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.vincentb.fidely.R
 import com.vincentb.fidely.barcode.BarcodeRenderer
+import com.vincentb.fidely.data.BalanceUnit
 import com.vincentb.fidely.data.LoyaltyCard
 import com.vincentb.fidely.data.Ticket
 import com.vincentb.fidely.scan.ScannerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Nom du billet : celui saisi, sinon « Billet 2 » d'après son rang. */
+/** Nom du billet : celui saisi, sinon « Billet 2 » ou « Chèque 2 » d'après son rang. */
 @Composable
-fun ticketName(ticket: Ticket): String =
-    ticket.label ?: stringResource(R.string.ticket_default_name, ticket.position + 1)
+fun ticketName(ticket: Ticket, words: TicketWords): String =
+    ticket.label ?: stringResource(words.defaultName, ticket.position + 1)
+
+/** « 11 chèques, soit 110,00 € au total » ; null si l'on n'a pas encore le montant d'un chèque. */
+@Composable
+fun bookletText(state: EditUiState): String? {
+    val value = state.totalValue?.takeIf { state.type.unit == BalanceUnit.AMOUNT } ?: return null
+    val count = state.tickets.size.coerceAtLeast(1)
+    return stringResource(
+        R.string.vouchers_total,
+        LocalResources.current.getQuantityString(R.plurals.count_vouchers, count, count),
+        formatAmount(value * count, state.currency, LocalConfiguration.current.locales[0])
+    )
+}
 
 /** Billets de la carte dans le formulaire : toucher une ligne pour la modifier, la croix pour la retirer. */
 @Composable
-fun TicketRows(tickets: List<Ticket>, onEdit: (Int) -> Unit, onRemove: (Int) -> Unit) {
+fun TicketRows(tickets: List<Ticket>, words: TicketWords, onEdit: (Int) -> Unit, onRemove: (Int) -> Unit) {
     Column {
         Text(
-            stringResource(R.string.tickets_title, tickets.size),
+            stringResource(words.title, tickets.size),
             style = MaterialTheme.typography.titleMedium
         )
         tickets.forEachIndexed { index, ticket ->
-            val name = ticketName(ticket)
+            val name = ticketName(ticket, words)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -163,12 +177,19 @@ fun DescriptionField(value: String, onChange: (String) -> Unit) {
 /** Un billet de la carte : code, nom, groupe, description et expiration. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun TicketForm(ticket: Ticket, groups: List<String>, saving: Boolean, viewModel: EditViewModel, onBack: () -> Unit) {
-    val defaultName = stringResource(R.string.ticket_default_name, ticket.position + 1)
+fun TicketForm(
+    ticket: Ticket,
+    words: TicketWords,
+    groups: List<String>,
+    saving: Boolean,
+    viewModel: EditViewModel,
+    onBack: () -> Unit
+) {
+    val defaultName = stringResource(words.defaultName, ticket.position + 1)
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.edit_ticket_title, ticketName(ticket))) },
+                title = { Text(stringResource(R.string.edit_ticket_title, ticketName(ticket, words))) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -196,7 +217,7 @@ fun TicketForm(ticket: Ticket, groups: List<String>, saving: Boolean, viewModel:
             OutlinedTextField(
                 value = ticket.label.orEmpty(),
                 onValueChange = { value -> viewModel.updateTicket { it.copy(label = value.ifEmpty { null }) } },
-                label = { Text(stringResource(R.string.ticket_label)) },
+                label = { Text(stringResource(words.label)) },
                 placeholder = { Text(defaultName) },
                 supportingText = { Text(stringResource(R.string.optional)) },
                 singleLine = true,
@@ -211,7 +232,7 @@ fun TicketForm(ticket: Ticket, groups: List<String>, saving: Boolean, viewModel:
                     value = ticket.groupName.orEmpty(),
                     onValueChange = { value -> viewModel.updateTicket { it.copy(groupName = value.ifEmpty { null }) } },
                     label = { Text(stringResource(R.string.group_label)) },
-                    supportingText = { Text(stringResource(R.string.group_hint)) },
+                    supportingText = { Text(stringResource(words.groupHint)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
@@ -250,6 +271,7 @@ fun AddTicketsStep(state: EditUiState, viewModel: EditViewModel) {
     val resources = LocalResources.current
     val haptics = LocalHapticFeedback.current
     val scan = state.lastScan
+    val words = state.type.ticketWords
     val snackbar = remember { SnackbarHostState() }
     var picking by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(scan) {
@@ -259,7 +281,7 @@ fun AddTicketsStep(state: EditUiState, viewModel: EditViewModel) {
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.scan_tickets_title)) },
+                title = { Text(stringResource(words.scanTitle)) },
                 navigationIcon = {
                     IconButton(onClick = viewModel::closeCodeStep) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
@@ -295,7 +317,7 @@ fun AddTicketsStep(state: EditUiState, viewModel: EditViewModel) {
                     ) {
                         Text(
                             stringResource(
-                                if (scan.added) R.string.ticket_added else R.string.ticket_known,
+                                if (scan.added) words.added else words.known,
                                 scan.number
                             ),
                             style = MaterialTheme.typography.labelLarge,
@@ -310,7 +332,7 @@ fun AddTicketsStep(state: EditUiState, viewModel: EditViewModel) {
             ) {
                 val count = state.tickets.size.coerceAtLeast(1)
                 Text(
-                    resources.getQuantityString(R.plurals.count_tickets, count, count),
+                    bookletText(state) ?: resources.getQuantityString(words.count, count, count),
                     style = MaterialTheme.typography.titleMedium
                 )
                 GalleryScanButton(
@@ -355,7 +377,7 @@ fun SameStoreSheet(
         ) {
             Text(stringResource(R.string.same_store_title, card.name), style = MaterialTheme.typography.titleLarge)
             Text(
-                resources.getQuantityString(R.plurals.same_store_message, count, count),
+                resources.getQuantityString(card.type.ticketWords.sameStoreMessage, count, count),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -378,9 +400,9 @@ fun SameStoreSheet(
 
 /** Bouton d'ajout de billets, sous le code ou sous la liste des billets. */
 @Composable
-fun AddTicketsButton(onClick: () -> Unit) {
+fun AddTicketsButton(words: TicketWords, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Icon(painterResource(R.drawable.ic_ticket), contentDescription = null, modifier = Modifier.size(20.dp))
-        Text(stringResource(R.string.add_tickets), Modifier.padding(start = 8.dp))
+        Text(stringResource(words.add), Modifier.padding(start = 8.dp))
     }
 }

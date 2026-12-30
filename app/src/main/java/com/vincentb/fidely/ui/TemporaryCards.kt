@@ -63,13 +63,14 @@ import com.vincentb.fidely.data.BalanceUnit
 import com.vincentb.fidely.data.CardUse
 import com.vincentb.fidely.data.DEFAULT_CURRENCY
 import com.vincentb.fidely.data.LoyaltyCard
-import com.vincentb.fidely.data.TemporaryType
 import com.vincentb.fidely.data.daysLeft
 import com.vincentb.fidely.data.epochDayOf
 import com.vincentb.fidely.data.hasBalance
 import com.vincentb.fidely.data.hasTickets
 import com.vincentb.fidely.data.isArchived
 import com.vincentb.fidely.data.parseCents
+import com.vincentb.fidely.data.ticketValue
+import com.vincentb.fidely.data.ticketsLeft
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -91,19 +92,21 @@ private const val MAX_TICKETS = 6
 /** Symbole de la devise, tel qu'on l'écrit dans cette langue (« € », « CHF », « $US »…). */
 fun currencySymbol(code: String, locale: Locale): String = Currency.getInstance(code).getSymbol(locale)
 
-/** Montant dans la devise de la carte, écrit selon la langue de l'application. */
-private fun LoyaltyCard.formatCents(cents: Long, locale: Locale): String = NumberFormat.getCurrencyInstance(locale)
+/** Montant dans la devise donnée (null : euro), écrit selon la langue de l'application. */
+fun formatAmount(cents: Long, currency: String?, locale: Locale): String = NumberFormat.getCurrencyInstance(locale)
     .also { it.currency = Currency.getInstance(currency ?: DEFAULT_CURRENCY) }
     .format(cents.toBigDecimal().movePointLeft(2))
 
+private fun LoyaltyCard.formatCents(cents: Long, locale: Locale): String = formatAmount(cents, currency, locale)
+
 /** « 32,50 € », « 3 entrées », « 8 trajets »… */
 private fun LoyaltyCard.quantity(resources: Resources, locale: Locale, value: Long): String {
-    if (hasTickets) return resources.getQuantityString(R.plurals.count_tickets, value.toInt(), value.toInt())
-    val plural = when (type?.unit) {
-        BalanceUnit.AMOUNT -> return formatCents(value, locale)
-        BalanceUnit.ENTRIES -> R.plurals.count_entries
-        BalanceUnit.TRIPS -> R.plurals.count_trips
-        BalanceUnit.USES, null -> R.plurals.count_uses
+    val plural = when {
+        type?.unit == BalanceUnit.AMOUNT -> return formatCents(value, locale)
+        hasTickets -> R.plurals.count_tickets
+        type?.unit == BalanceUnit.ENTRIES -> R.plurals.count_entries
+        type?.unit == BalanceUnit.TRIPS -> R.plurals.count_trips
+        else -> R.plurals.count_uses
     }
     return resources.getQuantityString(plural, value.toInt(), value.toInt())
 }
@@ -305,10 +308,21 @@ private fun TicketSurface(
                 if (trailing != null) {
                     trailing()
                 } else if (card.hasBalance) {
-                    Text(
-                        card.quantity(resources, locale, card.remaining ?: 0),
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            card.quantity(resources, locale, card.remaining ?: 0),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        // Carnet de chèques : le solde ne dit pas combien il en reste.
+                        if (card.hasTickets && card.ticketValue != null) {
+                            val left = card.ticketsLeft
+                            Text(
+                                resources.getQuantityString(R.plurals.count_vouchers, left, left),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -345,33 +359,8 @@ fun TemporaryPanel(
                 .navigationBarsPadding()
                 .padding(24.dp)
         ) {
-            if (card.hasBalance) Balance(card, type, resources, locale)
-
-            expiryText(resources, locale, card)?.let { text ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val color = if (card.isUrgent) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                    Icon(
-                        painterResource(R.drawable.ic_calendar),
-                        contentDescription = null,
-                        tint = color,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    // Quand le texte compte les jours, la date exacte est précisée à la suite.
-                    val exact = card.expiresOn?.takeIf { (card.daysLeft() ?: -1) in 0..SOON_DAYS }
-                    Text(
-                        if (exact == null) text else "$text (${formatDay(exact, locale)})",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = color
-                    )
-                }
-            }
+            if (card.hasBalance) Balance(card)
+            ExpiryLine(card)
 
             val buttonModifier = Modifier
                 .fillMaxWidth()
@@ -415,9 +404,38 @@ fun TemporaryPanel(
     }
 }
 
+/** Date d'expiration, en couleur quand elle approche ; rien si la carte n'en a pas. */
 @Composable
-private fun Balance(card: LoyaltyCard, type: TemporaryType, resources: Resources, locale: Locale) {
+fun ExpiryLine(card: LoyaltyCard) {
+    val locale = LocalConfiguration.current.locales[0]
+    val text = expiryText(LocalResources.current, locale, card) ?: return
+    val color = if (card.isUrgent) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_calendar),
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(20.dp)
+        )
+        // Quand le texte compte les jours, la date exacte est précisée à la suite.
+        val exact = card.expiresOn?.takeIf { (card.daysLeft() ?: -1) in 0..SOON_DAYS }
+        Text(
+            if (exact == null) text else "$text (${formatDay(exact, locale)})",
+            style = MaterialTheme.typography.bodyMedium,
+            color = color
+        )
+    }
+}
+
+/** Ce qu'il reste sur la carte, en grand, avec un dessin de la part déjà utilisée. */
+@Composable
+fun Balance(card: LoyaltyCard) {
+    val type = card.type ?: return
     val total = card.total ?: return
+    val locale = LocalConfiguration.current.locales[0]
     val remaining = card.remaining ?: 0
     val isAmount = type.unit == BalanceUnit.AMOUNT
     Column {

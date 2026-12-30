@@ -7,7 +7,8 @@ import androidx.room.PrimaryKey
 import java.time.LocalDate
 
 /**
- * Un billet d'une carte temporaire qui en réunit plusieurs (5 places de cinéma, 2 concerts d'un festival…).
+ * Un billet d'une carte temporaire qui en réunit plusieurs (5 places de cinéma, 2 concerts d'un festival, 11 chèques
+ * cadeaux de 10 €…).
  * Une carte d'un seul billet n'a pas de ligne ici : son code et sa date sont sur la carte.
  *
  * @param position    rang dans la carte, dont est tiré le nom par défaut (« Billet 2 »)
@@ -49,9 +50,27 @@ fun Ticket.isExpired(today: Long = LocalDate.now().toEpochDay()): Boolean = expi
 /** Vrai si la carte réunit plusieurs billets. */
 val LoyaltyCard.hasTickets: Boolean get() = ticketCount > 0
 
-/** Vrai si la carte peut réunir plusieurs billets : ni montant, ni plusieurs entrées sur un même code. */
+/** Montant (centimes) d'un chèque, le même pour tout le carnet ; null si la carte ne décompte pas un montant. */
+val LoyaltyCard.ticketValue: Long?
+    get() = total?.takeIf { type?.unit == BalanceUnit.AMOUNT }?.div(ticketCount.coerceAtLeast(1))
+
+/** Nombre de billets ou de chèques encore à utiliser. */
+val LoyaltyCard.ticketsLeft: Int get() = ((remaining ?: 0) / (ticketValue?.takeIf { it > 0 } ?: 1)).toInt()
+
+/**
+ * Vrai si la carte peut réunir plusieurs billets : ni plusieurs entrées sur un même code, ni montant déjà entamé (un
+ * chèque s'utilise en une fois).
+ */
 val LoyaltyCard.isGroupable: Boolean
-    get() = type != null && type.unit != BalanceUnit.AMOUNT && (hasTickets || !hasBalance)
+    get() = when {
+        type == null -> false
+        type.unit == BalanceUnit.AMOUNT -> ticketValue != null && (hasTickets || remaining == total)
+        else -> hasTickets || !hasBalance
+    }
+
+/** Un carnet ne mélange ni les montants ni les devises, et un chèque ne rejoint pas des billets. */
+fun LoyaltyCard.canGroupWith(other: LoyaltyCard): Boolean = isGroupable && other.isGroupable &&
+    ticketValue == other.ticketValue && (currency ?: DEFAULT_CURRENCY) == (other.currency ?: DEFAULT_CURRENCY)
 
 /** Billets d'un même groupe côte à côte, dans l'ordre où les groupes apparaissent, et rangs à jour. */
 fun List<Ticket>.arranged(): List<Ticket> = groupBy { it.groupName }.values.flatten()
@@ -77,15 +96,17 @@ fun LoyaltyCard.withTickets(tickets: List<Ticket>, today: Long): LoyaltyCard {
     val unused = tickets.filterNot { it.isUsed }
     val valid = unused.filterNot { it.isExpired(today) }
     val next = valid.ifEmpty { unused }.ifEmpty { tickets }
+    val isAmount = type?.unit == BalanceUnit.AMOUNT
+    val value = if (isAmount) ticketValue else 1L
     return copy(
         code = next.first().code,
         format = next.first().format,
         ticketCount = tickets.size,
-        total = tickets.size.toLong(),
-        remaining = valid.ifEmpty { unused }.size.toLong(),
+        total = value?.times(tickets.size),
+        remaining = value?.times(valid.ifEmpty { unused }.size),
         expiresOn = if (valid.isNotEmpty()) valid.mapNotNull { it.expiresOn }.minOrNull() else next.lastExpiry(),
         description = null,
-        currency = null
+        currency = currency.takeIf { isAmount }
     )
 }
 
