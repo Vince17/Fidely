@@ -243,7 +243,7 @@ dependencies {
     implementation("androidx.camera:camera-view:1.7.0")
 
     // Lecture (scan) et génération des QR codes / codes-barres
-    implementation("com.google.zxing:core:3.5.4")
+    implementation("com.google.zxing:core:3.6.0")
 
     // Réseau (recherche de logos) et chargement d'images
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
