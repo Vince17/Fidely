@@ -168,6 +168,15 @@
     <string name="restored">Carte restaurée</string>
     <string name="restored_use_undone">Carte restaurée, dernière utilisation annulée</string>
     <string name="delete_message_temporary">« %1$s » et son historique seront supprimés.</string>
+    <string name="delete_forever">Supprimer définitivement</string>
+    <string name="delete_forever_title">Supprimer définitivement ?</string>
+    <string name="delete_forever_message">« %1$s » et son historique seront supprimés. Cette action est irréversible.</string>
+    <string name="deleted_forever">Carte supprimée définitivement</string>
+    <string name="deleted_today">Suppression définitive aujourd\'hui</string>
+    <plurals name="deleted_in">
+        <item quantity="one">Suppression définitive dans %d jour</item>
+        <item quantity="other">Suppression définitive dans %d jours</item>
+    </plurals>
     <plurals name="count_entries">
         <item quantity="one">%d entrée</item>
         <item quantity="other">%d entrées</item>
@@ -287,6 +296,25 @@
     <string name="landscape_fullscreen">Plein écran en paysage</string>
     <string name="landscape_fullscreen_hint">Affiche le code en plein écran quand vous tournez le téléphone. Désactivé, la carte reste en portrait.</string>
 
+    <string name="section_archive">Cartes temporaires archivées</string>
+    <string name="archive_retention">Suppression définitive</string>
+    <string name="archive_retention_hint">Les cartes archivées sont supprimées, avec leur historique, une fois ce délai écoulé.</string>
+    <string name="archive_retention_never">Jamais</string>
+    <string name="archive_retention_after">%1$s après l\'archivage</string>
+    <string name="archive_retention_custom">Période personnalisée</string>
+    <string name="archive_retention_count">Durée</string>
+    <string name="unit_days">Jours</string>
+    <string name="unit_months">Mois</string>
+    <plurals name="months_short">
+        <item quantity="one">%d mois</item>
+        <item quantity="other">%d mois</item>
+    </plurals>
+    <string name="archive_overdue_title">Supprimer les anciennes cartes ?</string>
+    <plurals name="archive_overdue_message">
+        <item quantity="one">%d carte archivée a déjà dépassé ce délai : elle sera supprimée définitivement dès maintenant.</item>
+        <item quantity="other">%d cartes archivées ont déjà dépassé ce délai : elles seront supprimées définitivement dès maintenant.</item>
+    </plurals>
+
     <string name="section_data">Données</string>
     <string name="export_cards">Exporter mes cartes (ZIP)</string>
     <string name="export_cards_hint">Toutes vos cartes, de fidélité et temporaires, avec leurs logos, épingles, soldes, dates d\'expiration et historique. Les réglages ne sont pas inclus.</string>
@@ -351,7 +379,6 @@
     <string name="widget_settings_loyalty_hint">Fond, cartes par ligne, nombre de cartes, tri et noms.</string>
     <string name="widget_settings_temporary">Widget des cartes temporaires</string>
     <string name="widget_settings_temporary_hint">Fond et nombre de cartes.</string>
-    <string name="widget_settings_long_press_hint">Sur Android 12 et plus, aussi par un appui long sur le widget → Paramètres.</string>
     <string name="widget_preview">Aperçu</string>
     <string name="widget_bg_color">Couleur du fond</string>
     <string name="widget_color_cream">Crème</string>

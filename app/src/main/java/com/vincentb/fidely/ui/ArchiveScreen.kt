@@ -3,6 +3,7 @@ package com.vincentb.fidely.ui
 import android.app.Application
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,6 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,10 +26,15 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
@@ -38,6 +46,7 @@ import com.vincentb.fidely.R
 import com.vincentb.fidely.data.ArchiveReason
 import com.vincentb.fidely.data.LoyaltyCard
 import com.vincentb.fidely.data.archiveReason
+import com.vincentb.fidely.data.daysBeforeDeletion
 import com.vincentb.fidely.data.epochDayOf
 import com.vincentb.fidely.data.isArchived
 import com.vincentb.fidely.data.numberedNames
@@ -76,6 +85,13 @@ class ArchiveViewModel(app: Application) : AndroidViewModel(app) {
             _messages.send(if (undone) R.string.restored_use_undone else R.string.restored)
         }
     }
+
+    fun delete(card: LoyaltyCard) {
+        viewModelScope.launch {
+            repository.delete(card)
+            _messages.send(R.string.deleted_forever)
+        }
+    }
 }
 
 @get:StringRes
@@ -86,7 +102,7 @@ private val ArchiveReason.title: Int
         ArchiveReason.MANUAL -> R.string.archive_manual
     }
 
-/** Cartes temporaires utilisées, expirées ou rangées à la main, avec la possibilité de les restaurer. */
+/** Cartes temporaires utilisées, expirées ou rangées à la main : à restaurer ou à supprimer définitivement. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArchiveScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, viewModel: ArchiveViewModel = viewModel()) {
@@ -96,6 +112,7 @@ fun ArchiveScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, viewModel: Archive
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val locale = LocalConfiguration.current.locales[0]
+    var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(Unit) {
         viewModel.messages.collect { snackbar.showSnackbar(resources.getString(it)) }
@@ -145,19 +162,55 @@ fun ArchiveScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, viewModel: Archive
                     } else {
                         stringResource(R.string.archived_on, formatDay(epochDayOf(card.archivedAt ?: 0), locale))
                     }
+                    val daysLeft = settings.archiveRetention?.let { card.daysBeforeDeletion(it) }
+                    val deletion = daysLeft?.toInt()?.let {
+                        if (it > 0) {
+                            pluralStringResource(R.plurals.deleted_in, it, it)
+                        } else {
+                            stringResource(R.string.deleted_today)
+                        }
+                    }
                     TicketCard(
                         card = card,
                         name = names[card.id] ?: card.name,
                         brandColor = rememberBrandColor(card, settings.logoBackground),
                         onClick = { onOpen(card.id) },
-                        status = status,
+                        status = listOfNotNull(status, deletion).joinToString("\n"),
                         modifier = Modifier.animateItem(),
                         trailing = {
-                            TextButton(onClick = { viewModel.restore(card) }) { Text(stringResource(R.string.restore)) }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                TextButton(onClick = { viewModel.restore(card) }) {
+                                    Text(stringResource(R.string.restore))
+                                }
+                                IconButton(onClick = { deletingId = card.id }) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        contentDescription = stringResource(R.string.delete_forever),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                         }
                     )
                 }
             }
         }
+    }
+
+    cards?.values?.flatten()?.firstOrNull { it.id == deletingId }?.let { card ->
+        AlertDialog(
+            onDismissRequest = { deletingId = null },
+            title = { Text(stringResource(R.string.delete_forever_title)) },
+            text = { Text(stringResource(R.string.delete_forever_message, names[card.id] ?: card.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deletingId = null
+                    viewModel.delete(card)
+                }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingId = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
     }
 }

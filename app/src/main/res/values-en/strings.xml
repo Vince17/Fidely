@@ -168,6 +168,15 @@
     <string name="restored">Card restored</string>
     <string name="restored_use_undone">Card restored, last use undone</string>
     <string name="delete_message_temporary">“%1$s” and its history will be deleted.</string>
+    <string name="delete_forever">Delete permanently</string>
+    <string name="delete_forever_title">Delete permanently?</string>
+    <string name="delete_forever_message">“%1$s” and its history will be deleted. This cannot be undone.</string>
+    <string name="deleted_forever">Card permanently deleted</string>
+    <string name="deleted_today">Permanently deleted today</string>
+    <plurals name="deleted_in">
+        <item quantity="one">Permanently deleted in %d day</item>
+        <item quantity="other">Permanently deleted in %d days</item>
+    </plurals>
     <plurals name="count_entries">
         <item quantity="one">%d entry</item>
         <item quantity="other">%d entries</item>
@@ -287,6 +296,25 @@
     <string name="landscape_fullscreen">Full screen in landscape</string>
     <string name="landscape_fullscreen_hint">Shows the code full screen when you turn your phone sideways. When off, the card stays in portrait.</string>
 
+    <string name="section_archive">Archived temporary cards</string>
+    <string name="archive_retention">Permanent deletion</string>
+    <string name="archive_retention_hint">Archived cards are deleted, along with their history, once this time has passed.</string>
+    <string name="archive_retention_never">Never</string>
+    <string name="archive_retention_after">%1$s after archiving</string>
+    <string name="archive_retention_custom">Custom period</string>
+    <string name="archive_retention_count">Duration</string>
+    <string name="unit_days">Days</string>
+    <string name="unit_months">Months</string>
+    <plurals name="months_short">
+        <item quantity="one">%d month</item>
+        <item quantity="other">%d months</item>
+    </plurals>
+    <string name="archive_overdue_title">Delete old cards?</string>
+    <plurals name="archive_overdue_message">
+        <item quantity="one">%d archived card is already past this limit: it will be permanently deleted now.</item>
+        <item quantity="other">%d archived cards are already past this limit: they will be permanently deleted now.</item>
+    </plurals>
+
     <string name="section_data">Data</string>
     <string name="export_cards">Export my cards (ZIP)</string>
     <string name="export_cards_hint">All your cards, loyalty and temporary, with their logos, pins, balances, expiry dates and history. Settings are not included.</string>
@@ -348,7 +376,6 @@
     <string name="widget_settings_loyalty_hint">Background, cards per row, number of cards, sorting and names.</string>
     <string name="widget_settings_temporary">Temporary cards widget</string>
     <string name="widget_settings_temporary_hint">Background and number of cards.</string>
-    <string name="widget_settings_long_press_hint">On Android 12+, you can also long-press the widget → Settings.</string>
     <string name="widget_preview">Preview</string>
     <string name="widget_bg_color">Background color</string>
     <string name="widget_color_cream">Cream</string>
