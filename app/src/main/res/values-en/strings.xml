@@ -253,6 +253,39 @@
         <item quantity="other">Do you want to put these %d new tickets in it?</item>
     </plurals>
 
+    <!-- Gift voucher booklet: the same texts, for vouchers -->
+    <string name="voucher_amount">Amount of one voucher</string>
+    <string name="vouchers_total">%1$s, %2$s in total</string>
+    <string name="delete_message_vouchers">“%1$s” and all its vouchers will be deleted.</string>
+    <string name="voucher_default_name">Voucher %1$d</string>
+    <string name="voucher_position">Voucher %1$s of %2$s</string>
+    <string name="voucher_previous">Previous voucher</string>
+    <string name="voucher_next">Next voucher</string>
+    <string name="voucher_used">Voucher used</string>
+    <string name="vouchers_title">Vouchers (%1$d)</string>
+    <string name="add_vouchers">Add more vouchers</string>
+    <string name="scan_vouchers_title">Scan the vouchers</string>
+    <string name="voucher_added">Voucher added (no. %1$d)</string>
+    <string name="voucher_known">Already added: voucher %1$d</string>
+    <string name="voucher_label">Voucher name</string>
+    <string name="voucher_group_hint">Optional. To separate vouchers from two stores or two booklets.</string>
+    <string name="voucher_group_none">Other vouchers</string>
+    <string name="voucher_expiry_all_label">Expiry date of all vouchers</string>
+    <string name="voucher_expiry_mixed">Vouchers have different dates. Picking one applies it to all.</string>
+    <string name="voucher_group_message">The selected cards, all of the same amount, become vouchers of a single booklet. Each voucher is used in one go.</string>
+    <plurals name="count_vouchers">
+        <item quantity="one">%d voucher</item>
+        <item quantity="other">%d vouchers</item>
+    </plurals>
+    <plurals name="vouchers_left">
+        <item quantity="one">%d voucher left</item>
+        <item quantity="other">%d vouchers left</item>
+    </plurals>
+    <plurals name="same_store_message_vouchers">
+        <item quantity="one">Do you want to put this new voucher in it? Each voucher in the booklet is used in one go.</item>
+        <item quantity="other">Do you want to put these %d new vouchers in it? Each voucher in the booklet is used in one go.</item>
+    </plurals>
+
     <!-- Settings -->
     <string name="section_appearance">Appearance</string>
     <string name="theme">Theme</string>
@@ -367,7 +400,7 @@
     <string name="brandfetch_hint">Logo search. Logos belong to their respective brands.</string>
     <string name="opens_browser">Opens the browser</string>
     <string name="no_browser">No app can open this link.</string>
-    <string name="copyright">© 2026 Vincent B\nFidely is free software, distributed without any warranty.</string>
+    <string name="copyright">© 2026\-2027 Vincent B\nFidely is free software, distributed without any warranty.</string>
 
     <!-- Widget -->
     <string name="section_widget">Widgets</string>

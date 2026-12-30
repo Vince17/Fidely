@@ -68,7 +68,7 @@ fun GroupCardsSheet(
                 style = MaterialTheme.typography.titleLarge
             )
             Text(
-                stringResource(R.string.group_message),
+                stringResource(card.type.ticketWords.groupMessage),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp, bottom = 8.dp)

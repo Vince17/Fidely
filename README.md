@@ -45,6 +45,8 @@ L'onglet affiché à l'ouverture se choisit dans les paramètres.
 - Plusieurs billets sur une même carte (5 places de cinéma, deux concerts d'un festival…) : un code
   à la fois, groupes, description libre (place, heure, porte…) et billets utilisés un par un. Des cartes
   existantes se regroupent par un appui long.
+- Carnets de chèques cadeaux : un code par chèque, un montant commun, le solde total du carnet et
+  des chèques utilisés un par un, en une seule fois.
 - Widget dédié : les prochaines à expirer en premier, avec leur date et leur solde.
 
 ## Les widgets

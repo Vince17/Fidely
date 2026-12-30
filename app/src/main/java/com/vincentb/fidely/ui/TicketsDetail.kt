@@ -61,13 +61,15 @@ import com.vincentb.fidely.data.Ticket
 import com.vincentb.fidely.data.isArchived
 import com.vincentb.fidely.data.isExpired
 import com.vincentb.fidely.data.isUsed
+import com.vincentb.fidely.data.ticketValue
+import com.vincentb.fidely.data.ticketsLeft
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
 /** Au-delà, les points de repère sous le code ne tiendraient plus sur une ligne. */
-private const val MAX_DOTS = 10
+private const val MAX_DOTS = 12
 
 /** Derniers caractères du numéro, pour reconnaître un billet dans la liste. */
 private const val CODE_TAIL = 4
@@ -94,6 +96,7 @@ fun TicketsContent(
     modifier: Modifier = Modifier
 ) {
     val index = tickets.indexOfFirst { it.id == selected.id }
+    val words = card.type.ticketWords
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier.padding(bottom = 16.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -130,7 +133,7 @@ fun TicketsContent(
             ) {
                 groups.forEach { group ->
                     GroupChip(
-                        text = group ?: stringResource(R.string.group_none),
+                        text = group ?: stringResource(words.groupNone),
                         selected = group == selected.groupName,
                         background = background,
                         onClick = {
@@ -147,7 +150,7 @@ fun TicketsContent(
             if (selected.description != null) Spacer(Modifier.width(48.dp))
             Text(
                 if (selected.label == null) {
-                    stringResource(R.string.ticket_position, "${index + 1}", "${tickets.size}")
+                    stringResource(words.position, "${index + 1}", "${tickets.size}")
                 } else {
                     stringResource(R.string.ticket_position_named, selected.label, "${index + 1}", "${tickets.size}")
                 },
@@ -155,14 +158,16 @@ fun TicketsContent(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            if (selected.description != null) DescriptionButton(ticketName(selected)) { onShowDescription(selected) }
+            if (selected.description != null) {
+                DescriptionButton(ticketName(selected, words)) { onShowDescription(selected) }
+            }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onSelect(tickets[index - 1]) }, enabled = index > 0) {
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                    contentDescription = stringResource(R.string.ticket_previous),
+                    contentDescription = stringResource(words.previous),
                     modifier = Modifier.size(32.dp)
                 )
             }
@@ -178,7 +183,7 @@ fun TicketsContent(
             IconButton(onClick = { onSelect(tickets[index + 1]) }, enabled = index < tickets.lastIndex) {
                 Icon(
                     Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = stringResource(R.string.ticket_next),
+                    contentDescription = stringResource(words.next),
                     modifier = Modifier.size(32.dp)
                 )
             }
@@ -255,7 +260,11 @@ fun TicketsPanel(
     modifier: Modifier = Modifier
 ) {
     val resources = LocalResources.current
-    val left = card.remaining?.toInt() ?: 0
+    val locale = LocalConfiguration.current.locales[0]
+    val words = card.type.ticketWords
+    val left = card.ticketsLeft
+    val leftText = resources.getQuantityString(words.left, left, left)
+    val value = card.ticketValue
     Surface(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -267,21 +276,31 @@ fun TicketsPanel(
                 .navigationBarsPadding()
                 .padding(16.dp)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)
-            ) {
-                Text(
-                    resources.getQuantityString(R.plurals.tickets_left, left, left),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.alignByBaseline()
-                )
-                Text(
-                    stringResource(R.string.out_of, tickets.size.toString()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.alignByBaseline()
-                )
+            val headerModifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 12.dp)
+            if (value != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = headerModifier) {
+                    Balance(card)
+                    Text(
+                        leftText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    ExpiryLine(card)
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = headerModifier) {
+                    Text(
+                        leftText,
+                        style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.alignByBaseline()
+                    )
+                    Text(
+                        stringResource(R.string.out_of, tickets.size.toString()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.alignByBaseline()
+                    )
+                }
             }
 
             val buttonModifier = Modifier
@@ -298,18 +317,21 @@ fun TicketsPanel(
 
                 else -> Button(onClick = onUse, modifier = buttonModifier) {
                     Text(
-                        stringResource(R.string.mark_ticket_used, ticketName(selected)),
+                        stringResource(R.string.mark_ticket_used, ticketName(selected, words)),
                         textAlign = TextAlign.Center
                     )
                 }
             }
             Spacer(Modifier.height(12.dp))
 
+            // Une seule date pour tout le carnet : elle est déjà au-dessus, chaque ligne montre plutôt le montant.
+            val amount = value?.takeIf { tickets.distinctBy { it.expiresOn }.size == 1 }
+                ?.let { formatAmount(it, card.currency, locale) }
             val grouped = tickets.any { it.groupName != null }
             tickets.forEachIndexed { index, ticket ->
                 if (grouped && (index == 0 || tickets[index - 1].groupName != ticket.groupName)) {
                     Text(
-                        ticket.groupName ?: stringResource(R.string.group_none),
+                        ticket.groupName ?: stringResource(words.groupNone),
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
@@ -317,15 +339,29 @@ fun TicketsPanel(
                             .semantics { heading() }
                     )
                 }
-                TicketRow(ticket, ticket.id == selected.id, { onSelect(ticket) }, { onShowDescription(ticket) })
+                TicketRow(
+                    ticket = ticket,
+                    name = ticketName(ticket, words),
+                    amount = amount,
+                    selected = ticket.id == selected.id,
+                    onClick = { onSelect(ticket) },
+                    onShowDescription = { onShowDescription(ticket) }
+                )
             }
         }
     }
 }
 
+/** @param amount montant affiché à la place de la date d'expiration, null pour garder la date */
 @Composable
-private fun TicketRow(ticket: Ticket, selected: Boolean, onClick: () -> Unit, onShowDescription: () -> Unit) {
-    val name = ticketName(ticket)
+private fun TicketRow(
+    ticket: Ticket,
+    name: String,
+    amount: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onShowDescription: () -> Unit
+) {
     val expired = !ticket.isUsed && ticket.isExpired()
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -378,7 +414,7 @@ private fun TicketRow(ticket: Ticket, selected: Boolean, onClick: () -> Unit, on
         val status = when {
             ticket.isUsed -> stringResource(R.string.ticket_status_used)
             expired -> stringResource(R.string.ticket_status_expired)
-            else -> ticket.expiresOn?.let { formatShortDay(it, locale) }.orEmpty()
+            else -> amount ?: ticket.expiresOn?.let { formatShortDay(it, locale) }.orEmpty()
         }
         Text(
             status,

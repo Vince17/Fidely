@@ -23,7 +23,8 @@ import androidx.room.PrimaryKey
  * @param pinned     carte épinglée en haut de l'accueil (sans effet sur le widget)
  * @param description détails libres d'un billet seul (place, heure…) ; avec plusieurs billets, chacun a les siens
  * @param ticketCount nombre de billets ([Ticket]) réunis, 0 pour une carte à un seul code. [total], [remaining],
- * [expiresOn], [code] et [format] sont alors déduits des billets ([withTickets])
+ * [expiresOn], [code] et [format] sont alors déduits des billets ([withTickets]). Pour un carnet de chèques, [total]
+ * est le montant de tout le carnet ([ticketValue] : celui d'un chèque)
  * @param keepExpired carte expirée puis restaurée à la main : ne plus l'archiver automatiquement
  */
 @Entity(tableName = "cards")

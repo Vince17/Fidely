@@ -196,7 +196,7 @@ class DetailViewModel(app: Application, private val savedState: SavedStateHandle
             val archived = repository.useTicket(used.id)
             selectTicket(next)
             _messages.send(
-                Message(if (archived) R.string.used_and_archived else R.string.ticket_used) {
+                Message(if (archived) R.string.used_and_archived else card.value?.type.ticketWords.used) {
                     viewModelScope.launch {
                         repository.unuseTicket(used.id)
                         selectTicket(used)
@@ -406,7 +406,8 @@ fun DetailScreen(
                     if (c.hasTickets && ticket != null) {
                         val showDescription = { t: Ticket ->
                             description = TicketDescription(
-                                title = t.label ?: resources.getString(R.string.ticket_default_name, t.position + 1),
+                                title = t.label
+                                    ?: resources.getString(c.type.ticketWords.defaultName, t.position + 1),
                                 group = t.groupName,
                                 text = t.description.orEmpty(),
                                 ticketId = t.id
@@ -521,7 +522,7 @@ fun DetailScreen(
             title = { Text(stringResource(R.string.delete_title)) },
             text = {
                 val message = when {
-                    current.hasTickets -> R.string.delete_message_tickets
+                    current.hasTickets -> current.type.ticketWords.deleteMessage
                     current.isTemporary -> R.string.delete_message_temporary
                     else -> R.string.delete_message
                 }
