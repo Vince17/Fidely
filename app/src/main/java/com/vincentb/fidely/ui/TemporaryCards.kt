@@ -6,8 +6,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,16 +21,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -519,7 +514,6 @@ private fun History(card: LoyaltyCard, uses: List<CardUse>, resources: Resources
 }
 
 /** Saisie du montant dépensé, avec ce qu'il restera sur la carte. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun UseAmountSheet(card: LoyaltyCard, name: String, onUse: (Long) -> Unit, onDismiss: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
@@ -531,61 +525,54 @@ fun UseAmountSheet(card: LoyaltyCard, name: String, onUse: (Long) -> Unit, onDis
     val focus = remember { FocusRequester() }
     val confirm = { if (amount != null && valid) onUse(amount) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    FidelySheet(
+        title = stringResource(R.string.use_amount),
+        subtitle = stringResource(R.string.use_amount_hint, name, card.formatCents(balance, locale)),
+        leading = { SheetLogo(card) },
+        onDismiss = onDismiss
     ) {
         // À la caisse, le clavier doit s'ouvrir tout de suite.
         LaunchedEffect(Unit) { focus.requestFocus() }
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
-        ) {
-            Column {
-                Text(stringResource(R.string.use_amount), style = MaterialTheme.typography.titleLarge)
+        OutlinedTextField(
+            value = input,
+            onValueChange = { input = it },
+            label = { Text(stringResource(R.string.amount_spent)) },
+            suffix = { Text(currencySymbol(card.currency ?: DEFAULT_CURRENCY, locale)) },
+            singleLine = true,
+            isError = tooMuch || (input.isNotBlank() && amount == null),
+            supportingText = {
                 Text(
-                    stringResource(R.string.use_amount_hint, name, card.formatCents(balance, locale)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    when {
+                        tooMuch -> stringResource(R.string.amount_too_high)
+
+                        input.isNotBlank() && amount == null -> stringResource(R.string.amount_invalid)
+
+                        amount == balance -> stringResource(R.string.will_be_archived)
+
+                        else -> stringResource(
+                            R.string.will_remain,
+                            card.formatCents(balance - (amount ?: 0), locale)
+                        )
+                    }
                 )
-            }
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                label = { Text(stringResource(R.string.amount_spent)) },
-                suffix = { Text(currencySymbol(card.currency ?: DEFAULT_CURRENCY, locale)) },
-                singleLine = true,
-                isError = tooMuch || (input.isNotBlank() && amount == null),
-                supportingText = {
-                    Text(
-                        when {
-                            tooMuch -> stringResource(R.string.amount_too_high)
-
-                            input.isNotBlank() && amount == null -> stringResource(R.string.amount_invalid)
-
-                            amount == balance -> stringResource(R.string.will_be_archived)
-
-                            else -> stringResource(
-                                R.string.will_remain,
-                                card.formatCents(balance - (amount ?: 0), locale)
-                            )
-                        }
-                    )
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { confirm() }),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focus)
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                OutlinedButton(
-                    onClick = { input = balance.toBigDecimal().movePointLeft(2).toPlainString().replace('.', ',') }
-                ) { Text(stringResource(R.string.whole_balance)) }
-                Button(onClick = confirm, enabled = valid) { Text(stringResource(R.string.save)) }
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { confirm() }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focus)
+        )
+        // Côte à côte : le clavier est ouvert, la hauteur manque.
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val buttonModifier = Modifier
+                .weight(1f)
+                .heightIn(min = 52.dp)
+            OutlinedButton(
+                onClick = { input = balance.toBigDecimal().movePointLeft(2).toPlainString().replace('.', ',') },
+                modifier = buttonModifier
+            ) { Text(stringResource(R.string.whole_balance)) }
+            Button(onClick = confirm, enabled = valid, modifier = buttonModifier) {
+                Text(stringResource(R.string.save))
             }
         }
     }

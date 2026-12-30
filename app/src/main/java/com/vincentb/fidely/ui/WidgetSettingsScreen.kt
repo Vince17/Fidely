@@ -263,7 +263,7 @@ fun WidgetSettingsScreen(onDone: () -> Unit, temporary: Boolean = false, viewMod
     }
 
     if (showColorPicker) {
-        ColorPickerDialog(
+        ColorPickerSheet(
             initial = settings.widgetColor,
             onDismiss = { showColorPicker = false },
             onConfirm = { color ->

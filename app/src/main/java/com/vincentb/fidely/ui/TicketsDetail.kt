@@ -17,16 +17,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,7 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -429,29 +425,18 @@ private fun TicketRow(
 
 /** Détails libres d'un billet, tels qu'ils ont été saisis. */
 @Composable
-fun TicketDescriptionDialog(description: TicketDescription, onEdit: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.Info, contentDescription = null) },
-        title = { Text(description.title, textAlign = TextAlign.Center) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-            ) {
-                description.group?.let {
-                    Text(it, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-                }
-                Text(
-                    description.text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
-        dismissButton = { TextButton(onClick = onEdit) { Text(stringResource(R.string.edit)) } }
-    )
+fun TicketDescriptionSheet(description: TicketDescription, onEdit: () -> Unit, onDismiss: () -> Unit) {
+    FidelySheet(title = description.title, subtitle = description.group, onDismiss = onDismiss) {
+        SheetPanel {
+            Text(
+                description.text,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SheetSecondaryButton(stringResource(R.string.edit), onEdit)
+            SheetSecondaryButton(stringResource(R.string.close), onDismiss)
+        }
+    }
 }

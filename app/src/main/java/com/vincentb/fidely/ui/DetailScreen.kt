@@ -7,10 +7,12 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.text.format.DateFormat
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
@@ -43,8 +45,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -98,6 +100,7 @@ import com.vincentb.fidely.barcode.BarcodeRenderer
 import com.vincentb.fidely.data.CardUse
 import com.vincentb.fidely.data.LoyaltyCard
 import com.vincentb.fidely.data.Ticket
+import com.vincentb.fidely.data.epochDayOf
 import com.vincentb.fidely.data.hasBalance
 import com.vincentb.fidely.data.hasTickets
 import com.vincentb.fidely.data.isArchived
@@ -123,6 +126,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -498,7 +502,7 @@ fun DetailScreen(
         )
     }
     description?.let { shown ->
-        TicketDescriptionDialog(
+        TicketDescriptionSheet(
             shown,
             onEdit = {
                 description = null
@@ -508,7 +512,7 @@ fun DetailScreen(
         )
     }
     if (showInfo && current != null) {
-        CardInfoDialog(
+        CardInfoSheet(
             card = current,
             name = numberedName ?: current.name,
             previousUse = previousUse,
@@ -517,26 +521,16 @@ fun DetailScreen(
         )
     }
     if (confirmDelete && current != null) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.delete_title)) },
-            text = {
-                val message = when {
-                    current.hasTickets -> current.type.ticketWords.deleteMessage
-                    current.isTemporary -> R.string.delete_message_temporary
-                    else -> R.string.delete_message
-                }
-                Text(stringResource(message, numberedName ?: current.name))
+        DeleteCardSheet(
+            card = current,
+            name = numberedName ?: current.name,
+            title = stringResource(R.string.delete_title),
+            useCount = uses.size,
+            onDelete = {
+                confirmDelete = false
+                viewModel.delete(onDone = onBack)
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    viewModel.delete(onDone = onBack)
-                }) { Text(stringResource(R.string.delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) }
-            }
+            onDismiss = { confirmDelete = false }
         )
     }
 }
@@ -660,72 +654,98 @@ fun CardNumber(code: String, onShowDescription: (() -> Unit)? = null) {
     }
 }
 
-/** Date complète dans le format habituel de la langue de l'application (ex. « mercredi 18 novembre 2026 14:32 »). */
-private fun formatDate(millis: Long, locale: Locale): String {
-    val pattern = DateFormat.getBestDateTimePattern(locale, "EEEEdMMMMyyyyHHmm")
-    return Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern(pattern, locale))
-        .replaceFirstChar { it.titlecase(locale) }
+/** « Aujourd'hui à 14:32 », « Hier à 14:32 », sinon la date et l'heure. */
+private fun formatMoment(millis: Long, resources: Resources, locale: Locale): String {
+    val moment = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+    val format = { skeleton: String ->
+        moment.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale))
+    }
+    val today = LocalDate.now()
+    return when (moment.toLocalDate()) {
+        today -> resources.getString(R.string.info_today_at, format("HHmm"))
+        today.minusDays(1) -> resources.getString(R.string.info_yesterday_at, format("HHmm"))
+        else -> format("dMMMMyyyyHHmm")
+    }
 }
 
 @Composable
-private fun CardInfoDialog(
+private fun CardInfoSheet(
     card: LoyaltyCard,
     name: String,
     previousUse: Long?,
     onUseCountChange: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    // Compteur avant sa remise à zéro : permet de l'annuler tant que la fenêtre est ouverte.
+    // Compteur avant sa remise à zéro : permet de l'annuler tant que la feuille est ouverte.
     var countBeforeReset by remember { mutableStateOf<Int?>(null) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.Info, contentDescription = null) },
-        title = { Text(name, textAlign = TextAlign.Center) },
-        text = {
-            val locale = LocalConfiguration.current.locales[0]
-            val resources = LocalResources.current
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                InfoRow(stringResource(R.string.info_added), formatDate(card.createdAt, locale))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    InfoRow(
-                        stringResource(R.string.info_uses),
-                        resources.getQuantityString(R.plurals.info_uses_count, card.useCount, card.useCount),
-                        Modifier.weight(1f)
-                    )
-                    val previousCount = countBeforeReset
-                    if (previousCount != null) {
-                        TextButton(onClick = {
-                            onUseCountChange(previousCount)
-                            countBeforeReset = null
-                        }) { Text(stringResource(R.string.undo)) }
-                    } else if (card.useCount > 0) {
-                        TextButton(onClick = {
-                            countBeforeReset = card.useCount
-                            onUseCountChange(0)
-                        }) { Text(stringResource(R.string.reset_uses)) }
-                    }
+    val locale = LocalConfiguration.current.locales[0]
+    val resources = LocalResources.current
+    FidelySheet(
+        title = name,
+        subtitle = if (card.isTemporary) typeLabel(card) else stringResource(R.string.kind_loyalty),
+        leading = { SheetLogo(card) },
+        onDismiss = onDismiss
+    ) {
+        SheetPanel {
+            InfoRow(
+                R.drawable.ic_calendar,
+                stringResource(R.string.info_added),
+                formatDay(epochDayOf(card.createdAt), locale)
+            )
+            HorizontalDivider()
+            InfoRow(
+                R.drawable.ic_eye,
+                stringResource(R.string.info_uses),
+                resources.getQuantityString(R.plurals.info_uses_count, card.useCount, card.useCount)
+            ) {
+                val previousCount = countBeforeReset
+                if (previousCount != null) {
+                    TextButton(onClick = {
+                        onUseCountChange(previousCount)
+                        countBeforeReset = null
+                    }) { Text(stringResource(R.string.undo)) }
+                } else if (card.useCount > 0) {
+                    TextButton(onClick = {
+                        countBeforeReset = card.useCount
+                        onUseCountChange(0)
+                    }) { Text(stringResource(R.string.reset_uses)) }
                 }
-                InfoRow(
-                    stringResource(R.string.info_previous),
-                    previousUse?.let { formatDate(it, locale) } ?: stringResource(R.string.info_first)
-                )
-                InfoRow(stringResource(R.string.info_format), barcodeFormatLabel(card.format))
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } }
-    )
+            HorizontalDivider()
+            InfoRow(
+                R.drawable.ic_sort_recent,
+                stringResource(R.string.info_previous),
+                previousUse?.let { formatMoment(it, resources, locale) } ?: stringResource(R.string.info_first)
+            )
+            HorizontalDivider()
+            InfoRow(R.drawable.ic_barcode, stringResource(R.string.info_format), barcodeFormatLabel(card.format))
+        }
+        SheetSecondaryButton(stringResource(R.string.close), onDismiss)
+    }
 }
 
 @Composable
-private fun InfoRow(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+private fun InfoRow(@DrawableRes icon: Int, label: String, value: String, action: @Composable () -> Unit = {}) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.heightIn(min = 60.dp)
+    ) {
+        Icon(
+            painterResource(icon),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp)
         )
-        Text(value, style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.weight(1f)) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(value, style = MaterialTheme.typography.bodyLarge)
+        }
+        action()
     }
 }
 

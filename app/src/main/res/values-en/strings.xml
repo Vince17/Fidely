@@ -80,7 +80,9 @@
     <string name="edit">Edit</string>
     <string name="delete">Delete</string>
     <string name="delete_title">Delete this card?</string>
-    <string name="delete_message">“%1$s” will be removed from the app and the widget.</string>
+    <string name="delete_message">The card will be removed from the app and the widget. This cannot be undone.</string>
+    <string name="delete_lost_balance">Balance lost</string>
+    <string name="delete_lost_history">History</string>
     <string name="card_code_desc">Code of the %1$s card</string>
     <string name="fullscreen_hint">Tap the code or turn your phone sideways to show it full screen.</string>
     <string name="fullscreen_hint_tap">Tap the code to show it full screen.</string>
@@ -104,6 +106,8 @@
     <string name="reset_uses">Reset</string>
     <string name="info_previous">Previous view</string>
     <string name="info_first">First view</string>
+    <string name="info_today_at">Today at %1$s</string>
+    <string name="info_yesterday_at">Yesterday at %1$s</string>
     <string name="info_format">Code format</string>
 
     <!-- Cartes temporaires -->
@@ -167,10 +171,9 @@
     <string name="restore">Restore</string>
     <string name="restored">Card restored</string>
     <string name="restored_use_undone">Card restored, last use undone</string>
-    <string name="delete_message_temporary">“%1$s” and its history will be deleted.</string>
+    <string name="delete_message_temporary">The card and its history will be deleted. This cannot be undone.</string>
     <string name="delete_forever">Delete permanently</string>
     <string name="delete_forever_title">Delete permanently?</string>
-    <string name="delete_forever_message">“%1$s” and its history will be deleted. This cannot be undone.</string>
     <string name="deleted_forever">Card permanently deleted</string>
     <string name="deleted_today">Permanently deleted today</string>
     <plurals name="deleted_in">
@@ -200,7 +203,7 @@
 
     <!-- Plusieurs billets sur une carte -->
     <string name="expires_from">First expires on %1$s</string>
-    <string name="delete_message_tickets">“%1$s” and all its tickets will be deleted.</string>
+    <string name="delete_message_tickets">The card and all its tickets will be deleted. This cannot be undone.</string>
     <string name="ticket_default_name">Ticket %1$d</string>
     <string name="ticket_position">Ticket %1$s of %2$s</string>
     <string name="ticket_position_named">%1$s (%2$s/%3$s)</string>
@@ -256,7 +259,7 @@
     <!-- Gift voucher booklet: the same texts, for vouchers -->
     <string name="voucher_amount">Amount of one voucher</string>
     <string name="vouchers_total">%1$s, %2$s in total</string>
-    <string name="delete_message_vouchers">“%1$s” and all its vouchers will be deleted.</string>
+    <string name="delete_message_vouchers">The book and all its vouchers will be deleted. This cannot be undone.</string>
     <string name="voucher_default_name">Voucher %1$d</string>
     <string name="voucher_position">Voucher %1$s of %2$s</string>
     <string name="voucher_previous">Previous voucher</string>
@@ -342,10 +345,21 @@
         <item quantity="one">%d month</item>
         <item quantity="other">%d months</item>
     </plurals>
-    <string name="archive_overdue_title">Delete old cards?</string>
+    <plurals name="archive_overdue_title">
+        <item quantity="one">Delete %d card?</item>
+        <item quantity="other">Delete %d cards?</item>
+    </plurals>
+    <plurals name="archive_overdue_since">
+        <item quantity="one">Archived for more than %1$s</item>
+        <item quantity="other">Archived for more than %1$s</item>
+    </plurals>
+    <plurals name="archive_overdue_action">
+        <item quantity="one">Delete %d card</item>
+        <item quantity="other">Delete %d cards</item>
+    </plurals>
     <plurals name="archive_overdue_message">
-        <item quantity="one">%d archived card is already past this limit: it will be permanently deleted now.</item>
-        <item quantity="other">%d archived cards are already past this limit: they will be permanently deleted now.</item>
+        <item quantity="one">This card is already past the chosen limit. It will be deleted now, along with its history. This cannot be undone.</item>
+        <item quantity="other">These cards are already past the chosen limit. They will be deleted now, along with their history. This cannot be undone.</item>
     </plurals>
 
     <string name="section_data">Data</string>
