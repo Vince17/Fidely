@@ -80,7 +80,9 @@
     <string name="edit">Modifier</string>
     <string name="delete">Supprimer</string>
     <string name="delete_title">Supprimer cette carte ?</string>
-    <string name="delete_message">« %1$s » sera retirée de l\'application et du widget.</string>
+    <string name="delete_message">La carte sera retirée de l\'application et du widget. Cette action est irréversible.</string>
+    <string name="delete_lost_balance">Solde perdu</string>
+    <string name="delete_lost_history">Historique</string>
     <string name="card_code_desc">Code de la carte %1$s</string>
     <string name="fullscreen_hint">Touchez le code ou tournez le téléphone pour l\'afficher en plein écran.</string>
     <string name="fullscreen_hint_tap">Touchez le code pour l\'afficher en plein écran.</string>
@@ -104,6 +106,8 @@
     <string name="reset_uses">Remettre à zéro</string>
     <string name="info_previous">Consultation précédente</string>
     <string name="info_first">Première consultation</string>
+    <string name="info_today_at">Aujourd\'hui à %1$s</string>
+    <string name="info_yesterday_at">Hier à %1$s</string>
     <string name="info_format">Format du code</string>
 
     <!-- Cartes temporaires -->
@@ -167,10 +171,9 @@
     <string name="restore">Restaurer</string>
     <string name="restored">Carte restaurée</string>
     <string name="restored_use_undone">Carte restaurée, dernière utilisation annulée</string>
-    <string name="delete_message_temporary">« %1$s » et son historique seront supprimés.</string>
+    <string name="delete_message_temporary">La carte et son historique seront supprimés. Cette action est irréversible.</string>
     <string name="delete_forever">Supprimer définitivement</string>
     <string name="delete_forever_title">Supprimer définitivement ?</string>
-    <string name="delete_forever_message">« %1$s » et son historique seront supprimés. Cette action est irréversible.</string>
     <string name="deleted_forever">Carte supprimée définitivement</string>
     <string name="deleted_today">Suppression définitive aujourd\'hui</string>
     <plurals name="deleted_in">
@@ -200,7 +203,7 @@
 
     <!-- Plusieurs billets sur une carte -->
     <string name="expires_from">Expire dès le %1$s</string>
-    <string name="delete_message_tickets">« %1$s » et tous ses billets seront supprimés.</string>
+    <string name="delete_message_tickets">La carte et tous ses billets seront supprimés. Cette action est irréversible.</string>
     <string name="ticket_default_name">Billet %1$d</string>
     <string name="ticket_position">Billet %1$s sur %2$s</string>
     <string name="ticket_position_named">%1$s (%2$s/%3$s)</string>
@@ -256,7 +259,7 @@
     <!-- Carnet de chèques cadeaux : les mêmes textes, pour des chèques -->
     <string name="voucher_amount">Montant d\'un chèque</string>
     <string name="vouchers_total">%1$s, soit %2$s au total</string>
-    <string name="delete_message_vouchers">« %1$s » et tous ses chèques seront supprimés.</string>
+    <string name="delete_message_vouchers">Le carnet et tous ses chèques seront supprimés. Cette action est irréversible.</string>
     <string name="voucher_default_name">Chèque %1$d</string>
     <string name="voucher_position">Chèque %1$s sur %2$s</string>
     <string name="voucher_previous">Chèque précédent</string>
@@ -342,10 +345,21 @@
         <item quantity="one">%d mois</item>
         <item quantity="other">%d mois</item>
     </plurals>
-    <string name="archive_overdue_title">Supprimer les anciennes cartes ?</string>
+    <plurals name="archive_overdue_title">
+        <item quantity="one">Supprimer %d carte ?</item>
+        <item quantity="other">Supprimer %d cartes ?</item>
+    </plurals>
+    <plurals name="archive_overdue_since">
+        <item quantity="one">Archivée depuis plus de %1$s</item>
+        <item quantity="other">Archivées depuis plus de %1$s</item>
+    </plurals>
+    <plurals name="archive_overdue_action">
+        <item quantity="one">Supprimer %d carte</item>
+        <item quantity="other">Supprimer %d cartes</item>
+    </plurals>
     <plurals name="archive_overdue_message">
-        <item quantity="one">%d carte archivée a déjà dépassé ce délai : elle sera supprimée définitivement dès maintenant.</item>
-        <item quantity="other">%d cartes archivées ont déjà dépassé ce délai : elles seront supprimées définitivement dès maintenant.</item>
+        <item quantity="one">Cette carte dépasse déjà le délai choisi. Elle sera supprimée tout de suite, avec son historique. Cette action est irréversible.</item>
+        <item quantity="other">Ces cartes dépassent déjà le délai choisi. Elles seront supprimées tout de suite, avec leur historique. Cette action est irréversible.</item>
     </plurals>
 
     <string name="section_data">Données</string>

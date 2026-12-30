@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -198,19 +197,15 @@ fun ArchiveScreen(onBack: () -> Unit, onOpen: (Long) -> Unit, viewModel: Archive
     }
 
     cards?.values?.flatten()?.firstOrNull { it.id == deletingId }?.let { card ->
-        AlertDialog(
-            onDismissRequest = { deletingId = null },
-            title = { Text(stringResource(R.string.delete_forever_title)) },
-            text = { Text(stringResource(R.string.delete_forever_message, names[card.id] ?: card.name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deletingId = null
-                    viewModel.delete(card)
-                }) { Text(stringResource(R.string.delete)) }
+        DeleteCardSheet(
+            card = card,
+            name = names[card.id] ?: card.name,
+            title = stringResource(R.string.delete_forever_title),
+            onDelete = {
+                deletingId = null
+                viewModel.delete(card)
             },
-            dismissButton = {
-                TextButton(onClick = { deletingId = null }) { Text(stringResource(R.string.cancel)) }
-            }
+            onDismiss = { deletingId = null }
         )
     }
 }

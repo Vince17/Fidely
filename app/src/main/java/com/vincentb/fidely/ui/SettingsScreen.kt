@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,7 +29,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,7 +37,6 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -50,7 +47,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -502,7 +498,7 @@ fun SettingsScreen(
     }
 
     if (showColorPicker) {
-        ColorPickerDialog(
+        ColorPickerSheet(
             initial = settings.customColor,
             onDismiss = { showColorPicker = false },
             onConfirm = { color ->
@@ -513,7 +509,7 @@ fun SettingsScreen(
     }
 
     if (showRetention) {
-        ArchiveRetentionDialog(
+        ArchiveRetentionSheet(
             current = settings.archiveRetention,
             onDismiss = { showRetention = false },
             onConfirm = { retention ->
@@ -524,11 +520,11 @@ fun SettingsScreen(
     }
 
     overdue?.let {
-        OverdueCardsDialog(it.count, onDismiss = viewModel::dismissOverdue, onConfirm = viewModel::confirmOverdue)
+        OverdueCardsSheet(it, onDismiss = viewModel::dismissOverdue, onConfirm = viewModel::confirmOverdue)
     }
 
     if (showLanguages) {
-        LanguageDialog(
+        LanguageSheet(
             current = remember { AppCompatDelegate.getApplicationLocales().get(0)?.language.orEmpty() },
             onDismiss = { showLanguages = false },
             onSelect = { tag ->
@@ -726,37 +722,23 @@ private fun ToneSlider(scale: TonalScale, tone: Int, onToneChange: (Int) -> Unit
 }
 
 @Composable
-private fun LanguageDialog(current: String, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
+private fun LanguageSheet(current: String, onDismiss: () -> Unit, onSelect: (String) -> Unit) {
     val options = listOf("" to stringResource(R.string.language_system)) + LANGUAGES
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.section_language)) },
-        text = {
-            Column {
-                options.forEach { (tag, name) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = tag == current,
-                                role = Role.RadioButton
-                            ) { onSelect(tag) }
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = tag == current, onClick = null)
-                        Text(name, modifier = Modifier.padding(start = 12.dp))
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
-    )
+    FidelySheet(
+        title = stringResource(R.string.section_language),
+        subtitle = stringResource(R.string.language_hint),
+        onDismiss = onDismiss
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { (tag, name) -> SheetChoice(name, tag == current) { onSelect(tag) } }
+        }
+        SheetSecondaryButton(stringResource(R.string.cancel), onDismiss)
+    }
 }
 
 /** Sélecteur de couleur libre : teinte / saturation / luminosité, ou code hexadécimal. */
 @Composable
-internal fun ColorPickerDialog(initial: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
+internal fun ColorPickerSheet(initial: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
     val hsv = remember { FloatArray(3).also { android.graphics.Color.colorToHSV(initial, it) } }
     var hue by remember { mutableFloatStateOf(hsv[0]) }
     var saturation by remember { mutableFloatStateOf(hsv[1]) }
@@ -771,73 +753,72 @@ internal fun ColorPickerDialog(initial: Int, onDismiss: () -> Unit, onConfirm: (
         hex = toHex(android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)))
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.color_picker_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(color))
-                )
-                GradientSlider(
-                    label = stringResource(R.string.color_hue),
-                    value = hue,
-                    range = 0f..360f,
-                    brush = Brush.horizontalGradient(
-                        (0..6).map { Color(android.graphics.Color.HSVToColor(floatArrayOf(it * 60f, 1f, 1f))) }
-                    ),
-                    onChange = { fromSliders(h = it) }
-                )
-                GradientSlider(
-                    label = stringResource(R.string.color_saturation),
-                    value = saturation,
-                    range = 0f..1f,
-                    brush = Brush.horizontalGradient(
-                        listOf(
-                            Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0f, value))),
-                            Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, value)))
-                        )
-                    ),
-                    onChange = { fromSliders(s = it) }
-                )
-                GradientSlider(
-                    label = stringResource(R.string.color_brightness),
-                    value = value,
-                    range = 0f..1f,
-                    brush = Brush.horizontalGradient(
-                        listOf(
-                            Color.Black,
-                            Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, 1f)))
-                        )
-                    ),
-                    onChange = { fromSliders(v = it) }
-                )
-                OutlinedTextField(
-                    value = hex,
-                    onValueChange = { input ->
-                        hex = input
-                        parseHex(input)?.let { parsed ->
-                            val out = FloatArray(3)
-                            android.graphics.Color.colorToHSV(parsed, out)
-                            hue = out[0]
-                            saturation = out[1]
-                            value = out[2]
-                        }
-                    },
-                    label = { Text(stringResource(R.string.color_hex)) },
-                    isError = parseHex(hex) == null,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = { onConfirm(color) }) { Text(stringResource(R.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
-    )
+    FidelySheet(title = stringResource(R.string.color_picker_title), onDismiss = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(color))
+            )
+            GradientSlider(
+                label = stringResource(R.string.color_hue),
+                value = hue,
+                range = 0f..360f,
+                brush = Brush.horizontalGradient(
+                    (0..6).map { Color(android.graphics.Color.HSVToColor(floatArrayOf(it * 60f, 1f, 1f))) }
+                ),
+                onChange = { fromSliders(h = it) }
+            )
+            GradientSlider(
+                label = stringResource(R.string.color_saturation),
+                value = saturation,
+                range = 0f..1f,
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0f, value))),
+                        Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, value)))
+                    )
+                ),
+                onChange = { fromSliders(s = it) }
+            )
+            GradientSlider(
+                label = stringResource(R.string.color_brightness),
+                value = value,
+                range = 0f..1f,
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        Color.Black,
+                        Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, saturation, 1f)))
+                    )
+                ),
+                onChange = { fromSliders(v = it) }
+            )
+            OutlinedTextField(
+                value = hex,
+                onValueChange = { input ->
+                    hex = input
+                    parseHex(input)?.let { parsed ->
+                        val out = FloatArray(3)
+                        android.graphics.Color.colorToHSV(parsed, out)
+                        hue = out[0]
+                        saturation = out[1]
+                        value = out[2]
+                    }
+                },
+                label = { Text(stringResource(R.string.color_hex)) },
+                isError = parseHex(hex) == null,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        SheetActions(
+            confirm = stringResource(R.string.save),
+            onConfirm = { onConfirm(color) },
+            onCancel = onDismiss
+        )
+    }
 }
 
 @Composable
